@@ -75,6 +75,7 @@ public class LeverAdapter implements JobSourceAdapter {
                 var extra = new HashMap<String, String>();
                 putIfPresent(extra, RawJob.Extra.COUNTRY, text(j, "country"));
                 putIfPresent(extra, RawJob.Extra.DEPARTMENT, text(j, "categories", "team"));
+                putIfPresent(extra, RawJob.Extra.EMPLOYMENT_TYPE, text(j, "categories", "commitment"));
                 putIfPresent(extra, RawJob.Extra.WORK_MODE, workMode(text(j, "workplaceType")));
                 JsonNode salary = j.get("salaryRange");
                 if (salary != null && salary.isObject()) {

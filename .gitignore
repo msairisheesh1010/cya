@@ -19,3 +19,6 @@ dist/
 *.iml
 .vscode/
 .DS_Store
+
+# Local run reports (classify, discover)
+reports/

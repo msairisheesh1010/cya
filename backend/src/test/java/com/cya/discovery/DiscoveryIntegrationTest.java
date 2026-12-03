@@ -113,7 +113,8 @@ class DiscoveryIntegrationTest {
 
     @Test
     void tierRulePromotesBySizeAndFrequencyAndPullsNextPollIn() {
-        // Thresholds from application.yml: HOT >= 150 open US jobs, WARM >= 10; frequency HOT >= 5 new/week.
+        // Thresholds from application.yml: HOT >= 30 open IT jobs, WARM >= 3; frequency HOT >= 5 new IT jobs/week.
+        // Only IT jobs count.
         long company = jdbc.sql("INSERT INTO companies (name) VALUES ('X') RETURNING id").query(Long.class).single();
         long big = source(company, "big", "COLD", true);
         long mid = source(company, "mid", "COLD", true);
@@ -122,18 +123,21 @@ class DiscoveryIntegrationTest {
         long busyOld = source(company, "busy", "COLD", true);
         long busyEmpty = source(company, "busyempty", "HOT", true);
         long unsynced = source(company, "unsynced", "COLD", false);
+        long nonIt = source(company, "nonit", "WARM", true);
         jdbc.sql("UPDATE company_sources SET created_at = now() - interval '30 days' WHERE id IN (?, ?)")
                 .params(busyOld, busyEmpty).update();
         jdbc.sql("UPDATE company_sources SET next_poll_at = now() + interval '6 hours'").update();
 
-        jobs(company, big, 160, true, false);      // 160 open US jobs, all baseline -> HOT by size
-        jobs(company, mid, 12, true, false);       // 12 open US jobs                -> WARM
-        jobs(company, tiny, 3, true, false);       // 3 open US jobs: below WARM     -> COLD
-        jobs(company, busyOld, 6, false, false);   // 6 new this week, old source    -> HOT by frequency
-        jobs(company, busyEmpty, 8, false, true);  // 8 new this week, all closed    -> COLD (0 open)
-        jobs(company, unsynced, 999, true, false); // never synced                   -> untouched
+        jobs(company, big, 35, true, false, true);       // 35 open IT jobs, all baseline -> HOT by size
+        jobs(company, mid, 4, true, false, true);        // 4 open IT jobs                -> WARM
+        jobs(company, tiny, 2, true, false, true);       // 2 open IT jobs: below WARM    -> COLD
+        jobs(company, tiny, 100, true, false, false);    // ...whatever its non-IT jobs
+        jobs(company, busyOld, 6, false, false, true);   // 6 new IT this week, old source -> HOT by frequency
+        jobs(company, busyEmpty, 8, false, true, true);  // 8 new this week, all closed   -> COLD (0 open)
+        jobs(company, unsynced, 999, true, false, true); // never synced                  -> untouched
+        jobs(company, nonIt, 500, false, false, false);  // 500 open non-IT jobs, new     -> COLD
 
-        assertThat(tiers.retier(null)).isEqualTo(6);
+        assertThat(tiers.retier(null)).isEqualTo(7);
         assertThat(tier(big)).isEqualTo("HOT");
         assertThat(tier(mid)).isEqualTo("WARM");
         assertThat(tier(tiny)).isEqualTo("COLD");
@@ -141,6 +145,7 @@ class DiscoveryIntegrationTest {
         assertThat(tier(busyOld)).isEqualTo("HOT");
         assertThat(tier(busyEmpty)).isEqualTo("COLD");
         assertThat(tier(unsynced)).isEqualTo("COLD");
+        assertThat(tier(nonIt)).isEqualTo("COLD");
 
         // Promotion takes effect now: next poll within the new HOT interval (5 min), not the old 6 h.
         assertThat(jdbc.sql("SELECT next_poll_at <= now() + interval '5 minutes' FROM company_sources WHERE id = ?")
@@ -154,7 +159,7 @@ class DiscoveryIntegrationTest {
     void newJobsOnAYoungSourceDoNotCountYet() {
         long company = jdbc.sql("INSERT INTO companies (name) VALUES ('Y') RETURNING id").query(Long.class).single();
         long young = source(company, "young", "COLD", true);
-        jobs(company, young, 10, false, false);      // 10 new jobs would be HOT by frequency...
+        jobs(company, young, 10, false, false, true); // 10 new IT jobs would be HOT by frequency...
         tiers.retierSource(young);
         assertThat(tier(young)).isEqualTo("WARM");   // ...but a young source is tiered by size only
     }
@@ -166,14 +171,14 @@ class DiscoveryIntegrationTest {
                         """).params(company, "greenhouse:" + token, tier, synced).query(Long.class).single();
     }
 
-    private void jobs(long company, long source, int n, boolean baseline, boolean closed) {
+    private void jobs(long company, long source, int n, boolean baseline, boolean closed, boolean it) {
         jdbc.sql("""
                         INSERT INTO jobs (company_id, source_id, external_id, url, url_hash, title, content_hash,
-                                          location_confidence, baseline, closed_at)
-                        SELECT ?, ?, 'j' || g, 'https://x/' || g, 'h', 'Engineer', 'c', 'US_EXPLICIT', ?,
-                               CASE WHEN ? THEN now() END
+                                          location_confidence, baseline, closed_at, is_it)
+                        SELECT ?, ?, ? || g, 'https://x/' || g, 'h', 'Engineer', 'c', 'US_EXPLICIT', ?,
+                               CASE WHEN ? THEN now() END, ?
                         FROM generate_series(1, ?) g
-                        """).params(company, source, baseline, closed, n).update();
+                        """).params(company, source, it ? "it" : "other", baseline, closed, it, n).update();
     }
 
     private String tier(long id) {

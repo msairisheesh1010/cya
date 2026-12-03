@@ -1,0 +1,167 @@
+# Technologies tagged on IT jobs (title + description). Bump `version` after changes.
+# aliases are matched as whole words, case-insensitively unless caseSensitive: true.
+# listOnly: count only inside a list or after "in"/"with"/"using" ("Python, Go, Java", "experience in Go"),
+# for names that are also common words or single letters.
+version: 1
+tags:
+  # Languages
+  - {name: Python, aliases: [python, python3]}
+  - {name: Java, aliases: [java]}
+  - {name: JavaScript, aliases: [javascript, ecmascript, es6]}
+  - {name: TypeScript, aliases: [typescript]}
+  - {name: Go, aliases: [golang]}
+  - {name: Go, aliases: [Go], caseSensitive: true, listOnly: true}
+  - {name: Rust, aliases: [rust]}
+  - {name: C++, aliases: [c++, cpp]}
+  - {name: C#, aliases: [c#, csharp]}
+  - {name: C, aliases: [C], caseSensitive: true, listOnly: true}
+  - {name: .NET, aliases: [.net, dotnet, .net core, asp.net]}
+  - {name: Kotlin, aliases: [kotlin]}
+  - {name: Swift, aliases: [Swift, SwiftUI], caseSensitive: true}
+  - {name: Objective-C, aliases: [objective c, objective-c, objc]}
+  - {name: Ruby, aliases: [ruby]}
+  - {name: PHP, aliases: [php]}
+  - {name: Scala, aliases: [scala]}
+  - {name: Elixir, aliases: [elixir]}
+  - {name: Erlang, aliases: [erlang]}
+  - {name: Haskell, aliases: [haskell]}
+  - {name: Clojure, aliases: [clojure]}
+  - {name: R, aliases: [R], caseSensitive: true, listOnly: true}
+  - {name: SQL, aliases: [sql]}
+  - {name: Bash, aliases: [bash, shell scripting]}
+  - {name: PowerShell, aliases: [powershell]}
+  - {name: Perl, aliases: [perl]}
+  - {name: MATLAB, aliases: [matlab]}
+  - {name: Solidity, aliases: [solidity]}
+  - {name: Dart, aliases: [Dart], caseSensitive: true}
+  - {name: Lua, aliases: [lua]}
+  - {name: Julia, aliases: [Julia], caseSensitive: true, listOnly: true}
+  - {name: Verilog, aliases: [verilog, systemverilog]}
+  - {name: Apex, aliases: [Apex], caseSensitive: true}
+  - {name: ABAP, aliases: [abap]}
+  # Frontend / mobile
+  - {name: React, aliases: [React, React.js, ReactJS], caseSensitive: true}
+  - {name: React Native, aliases: [react native]}
+  - {name: Next.js, aliases: [next.js, nextjs]}
+  - {name: Angular, aliases: [angular, angularjs]}
+  - {name: Vue, aliases: [vue, vue.js, vuejs, nuxt]}
+  - {name: Svelte, aliases: [svelte, sveltekit]}
+  - {name: Redux, aliases: [redux]}
+  - {name: HTML/CSS, aliases: [html, css, html5, css3, sass, scss]}
+  - {name: Tailwind, aliases: [tailwind, tailwindcss]}
+  - {name: iOS, aliases: [ios]}
+  - {name: Android, aliases: [android]}
+  - {name: Flutter, aliases: [flutter]}
+  - {name: Jetpack Compose, aliases: [jetpack compose]}
+  # Backend frameworks
+  - {name: Node.js, aliases: [node.js, nodejs]}
+  - {name: Express, aliases: [express.js, expressjs]}
+  - {name: NestJS, aliases: [nestjs, nest.js]}
+  - {name: Django, aliases: [django]}
+  - {name: Flask, aliases: [flask]}
+  - {name: FastAPI, aliases: [fastapi]}
+  - {name: Spring, aliases: [spring boot, spring framework, spring mvc, springboot]}
+  - {name: Rails, aliases: [rails, ruby on rails]}
+  - {name: Laravel, aliases: [laravel]}
+  - {name: GraphQL, aliases: [graphql]}
+  - {name: gRPC, aliases: [grpc]}
+  - {name: Microservices, aliases: [microservices, microservice]}
+  # Data
+  - {name: PostgreSQL, aliases: [postgresql, postgres]}
+  - {name: MySQL, aliases: [mysql]}
+  - {name: SQL Server, aliases: [sql server, mssql, t-sql, tsql]}
+  - {name: Oracle DB, aliases: [oracle database, oracle db, pl/sql, plsql]}
+  - {name: MongoDB, aliases: [mongodb, mongo]}
+  - {name: Redis, aliases: [redis]}
+  - {name: Cassandra, aliases: [cassandra]}
+  - {name: DynamoDB, aliases: [dynamodb]}
+  - {name: Elasticsearch, aliases: [elasticsearch, elastic search, opensearch]}
+  - {name: Kafka, aliases: [kafka]}
+  - {name: RabbitMQ, aliases: [rabbitmq]}
+  - {name: Spark, aliases: [spark, pyspark, apache spark]}
+  - {name: Hadoop, aliases: [hadoop, hive, hdfs]}
+  - {name: Airflow, aliases: [airflow]}
+  - {name: dbt, aliases: [dbt]}
+  - {name: Snowflake, aliases: [Snowflake], caseSensitive: true}
+  - {name: Databricks, aliases: [databricks]}
+  - {name: BigQuery, aliases: [bigquery]}
+  - {name: Redshift, aliases: [redshift]}
+  - {name: Flink, aliases: [flink]}
+  - {name: Tableau, aliases: [tableau]}
+  - {name: Power BI, aliases: [power bi, powerbi]}
+  - {name: Looker, aliases: [Looker, LookML], caseSensitive: true}
+  - {name: Excel, aliases: [Excel], caseSensitive: true}
+  - {name: Pandas, aliases: [pandas, numpy]}
+  # AI / ML
+  - {name: PyTorch, aliases: [pytorch]}
+  - {name: TensorFlow, aliases: [tensorflow, keras]}
+  - {name: JAX, aliases: [JAX], caseSensitive: true}
+  - {name: scikit-learn, aliases: [scikit learn, scikit-learn, sklearn]}
+  - {name: LLM, aliases: [llm, llms, large language model, large language models]}
+  - {name: Generative AI, aliases: [generative ai, genai, gen ai]}
+  - {name: RAG, aliases: [RAG, retrieval augmented generation], caseSensitive: true}
+  - {name: LangChain, aliases: [langchain, langgraph]}
+  - {name: Hugging Face, aliases: [hugging face, huggingface, transformers library]}
+  - {name: CUDA, aliases: [cuda]}
+  - {name: Computer Vision, aliases: [computer vision, opencv]}
+  - {name: NLP, aliases: [nlp, natural language processing]}
+  - {name: MLflow, aliases: [mlflow, kubeflow, sagemaker, vertex ai]}
+  # Cloud / DevOps
+  - {name: AWS, aliases: [aws, amazon web services, ec2, s3, lambda functions]}
+  - {name: GCP, aliases: [gcp, google cloud, google cloud platform]}
+  - {name: Azure, aliases: [azure]}
+  - {name: Kubernetes, aliases: [kubernetes, k8s, eks, gke, aks, openshift]}
+  - {name: Docker, aliases: [docker, containers, containerization]}
+  - {name: Terraform, aliases: [terraform, opentofu]}
+  - {name: Ansible, aliases: [ansible]}
+  - {name: Helm, aliases: [Helm], caseSensitive: true}
+  - {name: CI/CD, aliases: [ci/cd, ci cd, continuous integration, continuous delivery, continuous deployment]}
+  - {name: Jenkins, aliases: [jenkins]}
+  - {name: GitHub Actions, aliases: [github actions]}
+  - {name: GitLab, aliases: [gitlab]}
+  - {name: ArgoCD, aliases: [argocd, argo cd]}
+  - {name: Linux, aliases: [linux, unix, ubuntu, rhel, red hat]}
+  - {name: Prometheus, aliases: [prometheus]}
+  - {name: Grafana, aliases: [grafana]}
+  - {name: Datadog, aliases: [datadog]}
+  - {name: Splunk, aliases: [splunk]}
+  - {name: OpenTelemetry, aliases: [opentelemetry]}
+  - {name: Serverless, aliases: [serverless]}
+  # Security
+  - {name: SIEM, aliases: [siem]}
+  - {name: Okta, aliases: [okta]}
+  - {name: CrowdStrike, aliases: [crowdstrike]}
+  - {name: Zero Trust, aliases: [zero trust]}
+  - {name: Penetration Testing, aliases: [penetration testing, pen testing, pentesting]}
+  - {name: NIST, aliases: [nist]}
+  - {name: SOC 2, aliases: [soc 2, soc2]}
+  # IT / systems / network
+  - {name: Active Directory, aliases: [active directory, entra id, azure ad]}
+  - {name: Windows Server, aliases: [windows server]}
+  - {name: VMware, aliases: [vmware, vsphere, esxi]}
+  - {name: Microsoft 365, aliases: [microsoft 365, office 365, m365, o365]}
+  - {name: Intune, aliases: [intune]}
+  - {name: Jamf, aliases: [jamf]}
+  - {name: Cisco, aliases: [cisco, ccna, ccnp]}
+  - {name: Juniper, aliases: [Juniper], caseSensitive: true}
+  - {name: Palo Alto Networks, aliases: [palo alto networks, panorama firewall, pan-os]}
+  - {name: TCP/IP, aliases: [tcp/ip, tcp ip, bgp, ospf]}
+  - {name: ITIL, aliases: [itil]}
+  # Enterprise apps
+  - {name: Salesforce, aliases: [salesforce, sfdc]}
+  - {name: SAP, aliases: [SAP, S/4HANA, S4HANA], caseSensitive: true}
+  - {name: ServiceNow, aliases: [servicenow]}
+  - {name: Workday, aliases: [Workday], caseSensitive: true}
+  - {name: NetSuite, aliases: [netsuite]}
+  - {name: Dynamics 365, aliases: [dynamics 365, d365, microsoft dynamics]}
+  # Testing / tools
+  - {name: Selenium, aliases: [selenium]}
+  - {name: Cypress, aliases: [Cypress], caseSensitive: true}
+  - {name: Playwright, aliases: [Playwright], caseSensitive: true}
+  - {name: Jest, aliases: [Jest], caseSensitive: true}
+  - {name: Pytest, aliases: [pytest]}
+  - {name: Git, aliases: [git, github]}
+  - {name: Figma, aliases: [figma]}
+  - {name: Unity, aliases: [Unity, Unity3D], caseSensitive: true}
+  - {name: Unreal Engine, aliases: [unreal engine, unreal, ue5]}
+  - {name: Blockchain, aliases: [blockchain, web3, ethereum, smart contracts]}

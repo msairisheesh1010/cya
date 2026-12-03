@@ -34,6 +34,7 @@ class LeverAdapterTest {
         assertThat(ny.postedAt()).isEqualTo(Instant.ofEpochMilli(1710191082166L));
         assertThat(ny.extra(RawJob.Extra.COUNTRY)).isEqualTo("US");
         assertThat(ny.extra(RawJob.Extra.WORK_MODE)).isEqualTo("HYBRID");
+        assertThat(ny.extra(RawJob.Extra.EMPLOYMENT_TYPE)).isNotBlank();
         assertThat(ny.extra(RawJob.Extra.DEPARTMENT)).isEqualTo("Dev");
         assertThat(ny.descriptionHtml()).isNotBlank();
     }

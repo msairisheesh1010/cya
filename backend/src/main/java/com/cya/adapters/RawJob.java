@@ -39,9 +39,13 @@ public record RawJob(String externalId, String title, String url, String locatio
         public static final String SALARY_MIN = "salaryMin";
         public static final String SALARY_MAX = "salaryMax";
         public static final String SALARY_CURRENCY = "salaryCurrency";
-        /** YEAR / MONTH / HOUR — only yearly figures are stored as salary_min/max for now. */
+        /** YEAR / MONTH / HOUR. */
         public static final String SALARY_INTERVAL = "salaryInterval";
         public static final String DEPARTMENT = "department";
+        /** The ATS's employment type as given: Lever commitment ("Full-time"), Ashby employmentType ("FullTime"). */
+        public static final String EMPLOYMENT_TYPE = "employmentType";
+        /** Human-readable salary summary from the ATS (RawJob.salaryRaw), e.g. "$150K – $200K • Offers Equity". */
+        public static final String SALARY_TEXT = "salaryText";
         /** Company name as the ATS displays it (Greenhouse company_name); used to name discovered boards. */
         public static final String COMPANY_NAME = "companyName";
 

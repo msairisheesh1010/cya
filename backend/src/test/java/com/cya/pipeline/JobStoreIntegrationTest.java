@@ -1,9 +1,17 @@
 package com.cya.pipeline;
 
 import com.cya.pipeline.NormalizedJob.WorkMode;
+import com.cya.pipeline.classify.Classification;
+import com.cya.pipeline.classify.Classification.EmploymentType;
+import com.cya.pipeline.classify.Classification.Level;
+import com.cya.pipeline.classify.Classification.Salary;
+import com.cya.pipeline.classify.Classification.SalaryPeriod;
+import com.cya.pipeline.classify.Classification.Sponsorship;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.jdbc.JdbcTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -13,7 +21,9 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,7 +32,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
 @Import(JobStore.class)
+@ImportAutoConfiguration(JacksonAutoConfiguration.class)
 class JobStoreIntegrationTest {
+
+    static final int VERSION = 7;
 
     @Container
     @ServiceConnection
@@ -52,9 +65,16 @@ class JobStoreIntegrationTest {
     }
 
     static NormalizedJob job(String id, String title, LocationConfidence confidence) {
+        return job(id, title, confidence, Map.of());
+    }
+
+    static NormalizedJob job(String id, String title, LocationConfidence confidence, Map<String, String> hints) {
+        var salary = new Salary(new BigDecimal("50.00"), new BigDecimal("60.00"), "USD", SalaryPeriod.HOUR,
+                new BigDecimal("104000.00"), new BigDecimal("124800.00"));
+        var c = new Classification(true, "Software Engineering", "Backend", Level.SENIOR, "backend", WorkMode.ONSITE,
+                EmploymentType.CONTRACT, Sponsorship.NO_SPONSORSHIP, List.of("Java", "AWS"), salary);
         return new NormalizedJob(id, title, "https://acme.test/jobs/" + id, "h" + id, "desc", "Austin, TX",
-                "Austin", "TX", "US", true, confidence, WorkMode.ONSITE, null, null, null, null,
-                "hash:" + id + ":" + title);
+                "Austin", "TX", "US", true, confidence, false, hints, null, "hash:" + id + ":" + title, c);
     }
 
     @Test
@@ -73,6 +93,54 @@ class JobStoreIntegrationTest {
     }
 
     @Test
+    void storesClassificationWithPostedHourlyPayAndMarksTheRowForIndexing() {
+        save(List.of(job("A", "Senior Java Engineer")), List.of("A"), true, true);
+        var row = jdbc.sql("""
+                        SELECT is_it, category, subcategory, level, array_to_string(tech_tags, ','), work_mode,
+                               employment_type, sponsorship, salary_min, salary_period, salary_max_annual,
+                               classifier_version, classifier_rule, index_dirty_at IS NOT NULL
+                        FROM jobs WHERE external_id = 'A'
+                        """)
+                .query((rs, n) -> List.of(rs.getBoolean(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8),
+                        rs.getBigDecimal(9).toPlainString(), rs.getString(10), rs.getBigDecimal(11).toPlainString(),
+                        rs.getInt(12), rs.getString(13), rs.getBoolean(14)))
+                .single();
+        assertThat(row).containsExactly(true, "Software Engineering", "Backend", "SENIOR", "Java,AWS", "ONSITE",
+                "CONTRACT", "NO_SPONSORSHIP", "50.00", "HOUR", "124800.00", VERSION, "backend", true);
+    }
+
+    @Test
+    void newClassifierVersionOrNewHintsRewriteTheRow() {
+        save(List.of(job("A", "Engineer")), List.of("A"), true, true);
+        assertThat(save(List.of(job("A", "Engineer")), List.of("A"), true, false))
+                .isEqualTo(new SaveResultView(0, 0, 1, 0, 0));
+        // Rules changed: same content is reclassified and stored.
+        assertThat(save(List.of(job("A", "Engineer")), List.of("A"), true, false, VERSION + 1))
+                .isEqualTo(new SaveResultView(0, 1, 0, 0, 0));
+        // The ATS now gives a field we did not have before.
+        var withHint = job("A", "Engineer", LocationConfidence.US_EXPLICIT, Map.of("employmentType", "Contract"));
+        assertThat(save(List.of(withHint), List.of("A"), true, false, VERSION + 1))
+                .isEqualTo(new SaveResultView(0, 1, 0, 0, 0));
+        assertThat(jdbc.sql("SELECT source_hints->>'employmentType' FROM jobs WHERE external_id = 'A'")
+                .query(String.class).single()).isEqualTo("Contract");
+        assertThat(save(List.of(withHint), List.of("A"), true, false, VERSION + 1))
+                .isEqualTo(new SaveResultView(0, 0, 1, 0, 0));
+    }
+
+    @Test
+    void closingAndReopeningMarkTheRowForIndexing() {
+        save(List.of(job("A", "Engineer")), List.of("A"), true, true);
+        jdbc.sql("UPDATE jobs SET index_dirty_at = NULL").update();
+        for (int i = 0; i < JobStore.CLOSE_AFTER_MISSING_POLLS; i++) save(List.of(), List.of(), true, false);
+        assertThat(count("closed_at IS NOT NULL AND index_dirty_at IS NOT NULL")).isEqualTo(1);
+
+        jdbc.sql("UPDATE jobs SET index_dirty_at = NULL").update();
+        save(List.of(job("A", "Engineer")), List.of("A"), true, false);   // listed again, unchanged
+        assertThat(count("closed_at IS NULL AND index_dirty_at IS NOT NULL")).isEqualTo(1);
+    }
+
+    @Test
     void refusesToStoreAUsJobWithoutConfidence() {
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> save(List.of(job("A", "Engineer", null)), List.of("A"), true, true))
@@ -85,7 +153,12 @@ class JobStoreIntegrationTest {
     }
 
     SaveResultView save(List<NormalizedJob> jobs, List<String> listed, boolean complete, boolean baseline) {
-        var r = store.save(companyId, sourceId, jobs, listed, complete, baseline);
+        return save(jobs, listed, complete, baseline, VERSION);
+    }
+
+    SaveResultView save(List<NormalizedJob> jobs, List<String> listed, boolean complete, boolean baseline,
+                        int version) {
+        var r = store.save(companyId, sourceId, jobs, listed, complete, baseline, version);
         return new SaveResultView(r.insertedIds().size(), r.updated(), r.unchanged(), r.reopened(), r.closed());
     }
 

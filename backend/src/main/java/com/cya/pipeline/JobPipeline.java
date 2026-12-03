@@ -1,6 +1,7 @@
 package com.cya.pipeline;
 
 import com.cya.adapters.RawJob;
+import com.cya.pipeline.classify.JobClassifier;
 import com.cya.registry.CompanySource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,8 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Runs fetched jobs through: normalize -> dedupe within the batch -> US filter -> store (dedupe vs DB,
- * closed-job detection). Classification, indexing and events are added in Phase 2.
+ * Runs fetched jobs through: normalize -> dedupe within the batch -> US filter -> classify -> store (dedupe
+ * vs DB, closed-job detection). Non-IT jobs are stored too (is_it = false) and simply never indexed.
+ * Indexing and new-job events happen after the store commits (PollWorker).
  */
 @Component
 public class JobPipeline {
@@ -45,10 +47,12 @@ public class JobPipeline {
                          List<NormalizedJob> newSamples, List<Long> newJobIds) {}
 
     private final Normalizer normalizer;
+    private final JobClassifier classifier;
     private final JobStore store;
 
-    public JobPipeline(Normalizer normalizer, JobStore store) {
+    public JobPipeline(Normalizer normalizer, JobClassifier classifier, JobStore store) {
         this.normalizer = normalizer;
+        this.classifier = classifier;
         this.store = store;
     }
 
@@ -69,7 +73,8 @@ public class JobPipeline {
         var us = new ArrayList<NormalizedJob>();
         var dropped = new ArrayList<String>();
         for (NormalizedJob j : byId.values()) {
-            if (j.us()) us.add(j);
+            if (j.us()) us.add(j.withClassification(classifier.classify(new JobClassifier.Input(
+                    j.title(), j.descriptionText(), j.locationRaw(), j.locationRemote(), j.sourceHints()))));
             else if (dropped.size() < 8 && j.locationRaw() != null && !dropped.contains(j.locationRaw())) {
                 dropped.add(j.locationRaw());
             }
@@ -93,7 +98,8 @@ public class JobPipeline {
                     snapshot, dropped, newest(wouldBeNew), List.of());
         }
 
-        var saved = store.save(source.companyId(), source.id(), us, listedIds, complete && !suspiciousDrop, baseline);
+        var saved = store.save(source.companyId(), source.id(), us, listedIds, complete && !suspiciousDrop, baseline,
+                classifier.version());
         int inserted = saved.insertedIds().size();
         var insertedIds = new java.util.HashSet<>(saved.insertedExternalIds());
         List<NormalizedJob> newSamples = baseline ? List.of()

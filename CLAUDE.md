@@ -146,7 +146,8 @@ Rules:
    New → insert with first_seen_at = now. Existing → update last_seen_at (+ content if changed).
    Jobs missing for 3 consecutive successful polls → closed_at = now.
 3. US filter (LocationParser: states, cities, "Remote - US", "United States"; drop non-US).
-4. ItClassifier → category/subcategory/level/work_mode; drop non-IT.
+4. ItClassifier → category/subcategory/level/work_mode/employment type/sponsorship; non-IT jobs are
+   marked (`is_it = false`) and kept, but never indexed or shown in search.
 5. TechTagger + SalaryParser.
 6. Save → index in Meilisearch → publish NewJobEvent (SSE + AlertMatcher).
 

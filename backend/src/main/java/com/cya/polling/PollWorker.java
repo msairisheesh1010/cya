@@ -5,19 +5,23 @@ import com.cya.adapters.FetchContext;
 import com.cya.adapters.FetchResult;
 import com.cya.adapters.HttpFetcher;
 import com.cya.config.PollingProperties;
+import com.cya.events.NewJobPublisher;
 import com.cya.pipeline.JobPipeline;
 import com.cya.registry.CompanySource;
 import com.cya.registry.SourceRepository;
 import com.cya.registry.SourceStatus;
+import com.cya.search.SearchSync;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Polls one source end to end: rate-limited fetch -> pipeline -> source bookkeeping -> poll_runs row.
+ * Polls one source end to end: rate-limited fetch -> pipeline -> source bookkeeping -> poll_runs row ->
+ * search index flush -> NewJobEvents for new IT jobs.
  * Never throws: every problem becomes a FAILURE outcome with a scheduled retry.
  */
 @Component
@@ -34,10 +38,14 @@ public class PollWorker {
     private final PollTiming timing;
     private final PollingProperties props;
     private final TierManager tiers;
+    private final SearchSync searchSync;
+    private final NewJobPublisher newJobs;
+    private final boolean searchSyncEnabled;
 
     public PollWorker(AdapterRegistry adapters, HttpFetcher http, HostRateLimiter rateLimiter, JobPipeline pipeline,
                       SourceRepository sources, PollRunRepository runs, PollTiming timing, PollingProperties props,
-                      TierManager tiers) {
+                      TierManager tiers, SearchSync searchSync, NewJobPublisher newJobs,
+                      @Value("${cya.search.sync-enabled:true}") boolean searchSyncEnabled) {
         this.adapters = adapters;
         this.http = http;
         this.rateLimiter = rateLimiter;
@@ -47,6 +55,9 @@ public class PollWorker {
         this.timing = timing;
         this.props = props;
         this.tiers = tiers;
+        this.searchSync = searchSync;
+        this.newJobs = newJobs;
+        this.searchSyncEnabled = searchSyncEnabled;
     }
 
     /**
@@ -108,6 +119,12 @@ public class PollWorker {
             // First sync done: we now know how many US jobs the board has, so tier it right away
             // (a discovered COLD board with many US jobs should not wait 6h for its next poll).
             if (s.neverSynced()) tiers.retierSource(s.id());
+            if (searchSyncEnabled) {
+                // Index first, so a client that reacts to the event finds the job in search.
+                // If Meilisearch is down the rows stay dirty for the next flush; events still go out.
+                searchSync.flushQuietly();
+                newJobs.publish(p.newJobIds());
+            }
         }
         return new PollOutcome(s, PollOutcome.Kind.SUCCESS, r.httpStatus(), ms, p, null);
     }

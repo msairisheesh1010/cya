@@ -1,6 +1,6 @@
 package com.cya.api;
 
-import com.meilisearch.sdk.Client;
+import com.cya.search.MeiliHttp;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,13 +12,13 @@ import static org.mockito.Mockito.when;
 class HealthControllerTest {
 
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final Client meili = mock(Client.class);
+    private final MeiliHttp meili = mock(MeiliHttp.class);
     private final HealthController controller = new HealthController(jdbc, meili);
 
     @Test
     void okWhenDbAndSearchAreUp() throws Exception {
         when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
-        when(meili.health()).thenReturn("available");
+        when(meili.healthy()).thenReturn(true);
 
         var res = controller.health();
 
@@ -31,7 +31,7 @@ class HealthControllerTest {
     @Test
     void degradedWith503WhenSearchIsDown() throws Exception {
         when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
-        when(meili.health()).thenThrow(new RuntimeException("connection refused"));
+        when(meili.healthy()).thenReturn(false);
 
         var res = controller.health();
 

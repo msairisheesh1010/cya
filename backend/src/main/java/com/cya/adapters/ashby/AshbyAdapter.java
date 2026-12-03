@@ -80,6 +80,7 @@ public class AshbyAdapter implements JobSourceAdapter {
                 putIfPresent(extra, RawJob.Extra.REGION, text(address, "addressRegion"));
                 putIfPresent(extra, RawJob.Extra.CITY, text(address, "addressLocality"));
                 putIfPresent(extra, RawJob.Extra.DEPARTMENT, text(j, "department"));
+                putIfPresent(extra, RawJob.Extra.EMPLOYMENT_TYPE, text(j, "employmentType"));
                 putIfPresent(extra, RawJob.Extra.WORK_MODE, workMode(text(j, "workplaceType"), j.path("isRemote").asBoolean(false)));
                 addSalary(j.path("compensation"), extra);
 

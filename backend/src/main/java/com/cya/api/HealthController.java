@@ -1,6 +1,6 @@
 package com.cya.api;
 
-import com.meilisearch.sdk.Client;
+import com.cya.search.MeiliHttp;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,9 +22,9 @@ public class HealthController {
                                  boolean virtualThreads, Instant time) {}
 
     private final JdbcTemplate jdbc;
-    private final Client meili;
+    private final MeiliHttp meili;
 
-    public HealthController(JdbcTemplate jdbc, Client meili) {
+    public HealthController(JdbcTemplate jdbc, MeiliHttp meili) {
         this.jdbc = jdbc;
         this.meili = meili;
     }
@@ -32,7 +32,7 @@ public class HealthController {
     @GetMapping("/health")
     public ResponseEntity<HealthResponse> health() {
         String db = check(() -> jdbc.queryForObject("SELECT 1", Integer.class));
-        String search = check(() -> meili.health());
+        String search = meili.healthy() ? "UP" : "DOWN";
         boolean up = "UP".equals(db) && "UP".equals(search);
         var body = new HealthResponse(up ? "OK" : "DEGRADED", db, search,
                 Thread.currentThread().isVirtual(), Instant.now());

@@ -1,10 +1,8 @@
 package com.cya.pipeline;
 
 import com.cya.adapters.RawJob;
-import com.cya.pipeline.NormalizedJob.WorkMode;
 import org.junit.jupiter.api.Test;
 
-import java.math.BigDecimal;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,33 +47,36 @@ class NormalizerTest {
         assertThat(j.us()).isTrue();
         assertThat(j.city()).isEqualTo("Austin");
         assertThat(j.state()).isEqualTo("TX");
-        assertThat(j.workMode()).isEqualTo(WorkMode.HYBRID);
+        assertThat(j.sourceHints()).containsEntry(RawJob.Extra.WORK_MODE, "HYBRID");
         assertThat(j.descriptionText()).isEqualTo("Hello");
+        assertThat(j.classification()).isNull(); // the pipeline classifies
     }
 
     @Test
     void missingIdFallsBackToUrlHash() {
         var j = normalizer.normalize(raw(null, "Engineer", "https://x.com/jobs/1", "Remote", null, Map.of()));
         assertThat(j.externalId()).isEqualTo("url:" + j.urlHash());
-        assertThat(j.workMode()).isEqualTo(WorkMode.REMOTE);
+        assertThat(j.locationRemote()).isTrue();
     }
 
     @Test
-    void yearlyStructuredSalaryIsKept() {
-        var j = normalizer.normalize(raw("1", "Engineer", "https://x.com/1", "New York, NY", null, Map.of(
-                RawJob.Extra.SALARY_MIN, "211400", RawJob.Extra.SALARY_MAX, "290600",
-                RawJob.Extra.SALARY_CURRENCY, "USD", RawJob.Extra.SALARY_INTERVAL, "YEAR")));
-        assertThat(j.salaryMin()).isEqualByComparingTo(new BigDecimal("211400"));
-        assertThat(j.salaryMax()).isEqualByComparingTo(new BigDecimal("290600"));
-        assertThat(j.salaryCurrency()).isEqualTo("USD");
+    void structuredHintsAndSalaryTextAreKeptButNotTheCompanyName() {
+        var raw = new RawJob("1", "Engineer", "https://x.com/1", "New York, NY", null, null, "$150K – $200K",
+                Map.of(RawJob.Extra.SALARY_MIN, "211400", RawJob.Extra.SALARY_INTERVAL, "YEAR",
+                        RawJob.Extra.EMPLOYMENT_TYPE, "Full-time", RawJob.Extra.COMPANY_NAME, "Acme"));
+        var j = normalizer.normalize(raw);
+        assertThat(j.sourceHints()).containsOnlyKeys(RawJob.Extra.SALARY_MIN, RawJob.Extra.SALARY_INTERVAL,
+                RawJob.Extra.EMPLOYMENT_TYPE, RawJob.Extra.SALARY_TEXT);
+        assertThat(j.sourceHints()).containsEntry(RawJob.Extra.SALARY_TEXT, "$150K – $200K");
     }
 
     @Test
-    void hourlySalaryIsIgnoredForNow() {
-        var j = normalizer.normalize(raw("1", "Engineer", "https://x.com/1", "New York, NY", null, Map.of(
-                RawJob.Extra.SALARY_MIN, "50", RawJob.Extra.SALARY_INTERVAL, "HOUR")));
-        assertThat(j.salaryMin()).isNull();
-        assertThat(j.salaryCurrency()).isNull();
+    void contentHashFormulaIsUnchangedSincePhase1() {
+        // Stored rows keep matching: same inputs, same hash as before classification existed.
+        var j = normalizer.normalize(raw("1", "Engineer", "https://x.com/1", "NYC", "<p>a</p>", Map.of(
+                RawJob.Extra.SALARY_MIN, "100", RawJob.Extra.SALARY_INTERVAL, "HOUR")));
+        assertThat(j.contentHash()).isEqualTo(Normalizer.sha256(String.join("\u0001",
+                "Engineer", "https://x.com/1", "NYC", "a", "", "")));
     }
 
     @Test

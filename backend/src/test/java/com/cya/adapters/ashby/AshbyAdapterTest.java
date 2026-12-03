@@ -38,6 +38,7 @@ class AshbyAdapterTest {
         assertThat(ny.extra(RawJob.Extra.SALARY_MAX)).isEqualTo("290600");
         assertThat(ny.extra(RawJob.Extra.SALARY_CURRENCY)).isEqualTo("USD");
         assertThat(ny.extra(RawJob.Extra.SALARY_INTERVAL)).isEqualTo("YEAR");
+        assertThat(ny.extra(RawJob.Extra.EMPLOYMENT_TYPE)).isEqualTo("FullTime");
     }
 
     @Test

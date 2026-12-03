@@ -11,16 +11,16 @@ import org.springframework.stereotype.Component;
 /**
  * Picks each synced source's poll tier as the higher of two signals:
  * <ul>
- *   <li><b>size</b> — open US jobs: >= hotOpenUsJobs -> HOT, >= warmOpenUsJobs -> WARM, else COLD.
+ *   <li><b>size</b> — open US IT jobs: >= hotOpenItJobs -> HOT, >= warmOpenItJobs -> WARM, else COLD.
  *       Known right after the first (baseline) sync, so discovered COLD boards are promoted at once.</li>
- *   <li><b>frequency</b> — new (non-baseline) jobs in the last 7 days: >= hotNewPerWeek -> HOT,
+ *   <li><b>frequency</b> — new (non-baseline) IT jobs in the last 7 days: >= hotNewPerWeek -> HOT,
  *       >= warmNewPerWeek -> WARM (CLAUDE.md §7). Only counted once a source has a week of history.</li>
  * </ul>
- * A board with 0 open US jobs is always COLD, whatever its frequency: there is nothing for us to watch
+ * Only IT jobs count: they are all we show. A board with 0 open IT jobs is always COLD, whatever its frequency: there is nothing for us to watch
  * closely, and those polls would spend rate-limit budget that active boards need.
  * Runs for one source after its first sync (PollWorker, discover) and daily for all sources. When a tier
  * changes, next_poll_at is pulled in so a promotion takes effect now, not after the old, longer interval.
- * The daily @Scheduled run only fires in continuous mode (SchedulingConfig).
+ * The daily run only does anything in continuous (polling) mode.
  */
 @Component
 public class TierManager {
@@ -39,6 +39,7 @@ public class TierManager {
 
     @Scheduled(cron = "${cya.polling.retier-cron:0 15 4 * * *}")
     public void retierAll() {
+        if (!polling.enabled()) return;
         int changed = retier(null);
         log.info("retier done changedSources={}", changed);
     }
@@ -53,8 +54,8 @@ public class TierManager {
         return jdbc.sql("""
                         WITH stats AS (
                             SELECT s.id,
-                                   count(j.id) FILTER (WHERE j.closed_at IS NULL) AS open_us,
-                                   count(j.id) FILTER (WHERE NOT j.baseline
+                                   count(j.id) FILTER (WHERE j.closed_at IS NULL AND j.is_it) AS open_it,
+                                   count(j.id) FILTER (WHERE j.is_it AND NOT j.baseline
                                                        AND j.first_seen_at > now() - interval '7 days') AS new_week,
                                    s.created_at < now() - make_interval(secs => :minAgeSecs) AS has_history
                             FROM company_sources s
@@ -63,8 +64,8 @@ public class TierManager {
                               AND (CAST(:sourceId AS BIGINT) IS NULL OR s.id = :sourceId)
                             GROUP BY s.id, s.created_at
                         ), ranked AS (
-                            SELECT id, CASE WHEN open_us = 0 THEN 0 ELSE GREATEST(
-                                CASE WHEN open_us >= :hotOpen THEN 2 WHEN open_us >= :warmOpen THEN 1 ELSE 0 END,
+                            SELECT id, CASE WHEN open_it = 0 THEN 0 ELSE GREATEST(
+                                CASE WHEN open_it >= :hotOpen THEN 2 WHEN open_it >= :warmOpen THEN 1 ELSE 0 END,
                                 CASE WHEN NOT has_history THEN 0
                                      WHEN new_week >= :hotNew THEN 2 WHEN new_week >= :warmNew THEN 1 ELSE 0 END
                             ) END AS rank
@@ -83,8 +84,8 @@ public class TierManager {
                         """)
                 .param("sourceId", sourceId)
                 .param("minAgeSecs", tiering.frequencyMinAge().toSeconds())
-                .param("hotOpen", tiering.hotOpenUsJobs())
-                .param("warmOpen", tiering.warmOpenUsJobs())
+                .param("hotOpen", tiering.hotOpenItJobs())
+                .param("warmOpen", tiering.warmOpenItJobs())
                 .param("hotNew", tiering.hotNewPerWeek())
                 .param("warmNew", tiering.warmNewPerWeek())
                 .param("hotSecs", polling.tiers().hot().toSeconds())

@@ -1,0 +1,528 @@
+# IT job classifier rules (CLAUDE.md §9). Tune here; no code change needed.
+# Bump `version` after any change: `./cya classify` then re-classifies every job of an older version.
+#
+# Titles are matched lower-cased and normalized ("Sr." -> "senior", dashes/brackets -> spaces; '/', '+',
+# '#', '.', '&' kept). Rules are tried top to bottom and the FIRST match decides:
+#   it: false                -> not an IT job
+#   category/subcategory     -> IT job
+#   ambiguous: true          -> IT only if the description scores >= fallback.threshold IT terms;
+#                               otherwise not IT. scoreCategory lets description keywords pick the category.
+#   threshold: N             -> (ambiguous rules) a stricter description score than fallback.threshold
+#   unless: <regex>          -> skip this rule when the title also matches; STRONG_IT = strongIt below.
+version: 9
+
+strongIt: '\b(software|developer|programmer|devops|sre|site reliability|data (engineer|scientist)|machine learning|ml engineer|cloud|cyber|information security|it (support|specialist|manager|director|technician|analyst|engineer|administrator)|systems? administrator|network (engineer|administrator)|database|full ?stack|front ?end|back ?end|ios|android|sdet|informatics)\b'
+
+rules:
+  # ---------- 1. Never IT, whatever else the title says ----------
+  - id: ai-training-gig
+    it: false
+    title: '\bai (trainer|tutor|training expert)s?\b|\bai training\b(?! (infrastructure|infra|platform|systems|cluster|compute|engineer|data engineer|runtime))|\bsurvey participants?\b|\bdata annotat|\bannotators?\b|\bai data (trainer|specialist)\b|\bdata entry\b|\b(paid )?research (study|studies|opportunity)\b|\bfocus group\b|\bdecision makers?\b|\bstudy participants?\b'
+  # Product managers for financial products (credit, lending, payments...) build software products: IT,
+  # even though the finance words would otherwise exclude them. "Product marketing manager" does not match.
+  - id: finance-product-manager
+    title: '^(?=.*\bproduct manager\b)(?=.*\b(credit|credit cards?|lending|loans?|payments?|mortgages?|banking|billing|invoic\w*|collections|underwrit\w*|treasury|tax|payroll|accounting|controller|fp&a|ledger|wealth|trading|finance|financial|fintech)\b)'
+    category: Technical Product/Program/Project Management
+    subcategory: Product Manager
+  - id: sales
+    it: false
+    title: '\b(account (executive|manager|director|supervisor|representative)|sales (development|representative|associate|executive|manager|director|consultant|professional|rep|lead|specialist|operations|enablement|leader)|business development|sdr|bdr|inside sales|territory (manager|account|sales|representative)|channel (sales|partner manager)|partner (manager|sales)|ae|enterprise sales|regional sales|vp,? sales|head of sales|sales)\b'
+    unless: '\b(sales|solutions?|pre ?sales|presales) (engineer|architect)\b|\btechnical account manager\b|\bsalesforce\b|\bsales engineering\b|\bsoftware engineer\b|\b(data|analytics) (analyst|engineer|scientist)\b|\bdeveloper\b'
+  - id: recruiting-hr
+    it: false
+    title: '\b(recruiter|recruiting|recruitment|talent acquisition|sourcer|hrbp|human resources|hr (generalist|manager|director|business partner|coordinator|specialist)|people (partner|operations|business partner)|compensation|benefits)\b'
+  - id: marketing-content
+    it: false
+    title: '\b(marketing|seo|aeo|content (writer|strategist|manager|creator|designer|marketer|lead)|copywriter|social media|brand (manager|designer|ambassador|strategist)|communications|public relations|demand gen|growth marketer|community (manager|partnerships)|journalist|editor|editorial|graphic design(er)?|creative|videographer|photographer|illustrator|animator|artist|events?|influencer|campaign)\b'
+    unless: STRONG_IT
+  - id: legal
+    it: false
+    title: '\b(attorney|lawyer|paralegal|counsel|legal counsel|law clerk)\b'
+  - id: finance-legal-admin
+    it: false
+    title: '\b(accountant|accounting|attorney|lawyer|paralegal|counsel|legal|patent|quantitative (researcher|trader)|trader|trading (analyst|associate)|tax|payroll|controller|bookkeep|financial (analyst|advisor|planner|reporting)|regulatory reporting|fp&a|treasury|underwrit|actuar|investment banking|wealth|portfolio manager|loan|lending|mortgage|teller|insurance|claims|credit|collections|compliance officer|executive assistant|administrative assistant|office (manager|administrator|assistant)|receptionist|chief of staff|general manager|procurement|purchasing|buyer|supply chain|logistics|planner)\b'
+    unless: STRONG_IT
+  - id: healthcare
+    it: false
+    title: '\b(nurse|nursing|rn|lpn|cna|physician|surgeon|dentist|dental|hygienist|therapist|therapy|psychiatr|psycholog|psychotherap|pharmac|medical|clinical|clinician|clinic|veterinar|dvm|vmd|patient|caregiver|counselor|behavior (technician|analyst)|rbt|bcba|radiolog|sonograph|ultrasound|phlebotom|optometr|audiolog|endocrinolog|gynecolog|patholog|hospice|home health|care (coordinator|navigator|manager)|health aide|speech language|chiropract|nutrition|dietitian|lcsw|lmft|lmhc|social worker|doctor|anesthes|midwife|doula|emt|paramedic)\b'
+    unless: STRONG_IT
+
+  - id: physical-security
+    it: false
+    title: '\b(industrial security|facility security|physical security|security officer|security guard|personnel security|loss prevention|security clearance (specialist|processor|coordinator)|fso|security (supervisor|patrol|dispatcher|officers|concierge|foreman|agent|ambassador|specialist.*(retail|store|hotel|event))|executive protection|fire alarm)\b'
+    unless: '\b(information|cyber|it|network|cloud|application) security\b'
+
+  # ---------- 2. IT roles, most specific first ----------
+  - id: ciso
+    title: '\b(chief information security officer|ciso|(head|vp|vice president|director),? (of )?(information|cyber|it|product|application|cloud|infrastructure) security|director,? (of )?security (engineering|operations|architecture))\b'
+    category: Cybersecurity
+    subcategory: General
+  - id: eng-leadership
+    title: '\b(cto|chief technology officer|vp,? (of )?engineering|vice president,? (of )?engineering|head of engineering|director,? (of )?(software )?engineering|engineering director|svp,? engineering)\b'
+    category: Software Engineering
+    subcategory: General
+  - id: it-leadership
+    title: '\b(cio|chief information officer|(it|information technology) (director|manager|lead|operations|ops|supervisor)|director,? (of )?(it|information technology)|head of (it|information technology)|vp,? (of )?(it|information technology))\b'
+    category: IT Support & Operations
+    subcategory: IT Ops
+
+  # Enterprise apps
+  - id: sap
+    title: '\bsap\b'
+    category: Enterprise Apps
+    subcategory: SAP
+  - id: salesforce
+    title: '\b(salesforce|sfdc|apex developer|marketing cloud developer)\b'
+    category: Enterprise Apps
+    subcategory: Salesforce
+  - id: servicenow
+    title: '\bservicenow\b'
+    category: Enterprise Apps
+    subcategory: ServiceNow
+  - id: workday
+    title: '\bworkday\b.*\b(analyst|consultant|developer|engineer|architect|administrator|admin|specialist|lead|integrations?|hcm|financials)\b'
+    category: Enterprise Apps
+    subcategory: Workday
+  - id: hris
+    title: '\b(hris|hrms|hcm (analyst|consultant|specialist))\b'
+    category: Enterprise Apps
+    subcategory: HRIS
+  - id: oracle
+    title: '\boracle\b.*\b(developer|consultant|analyst|engineer|administrator|dba|architect|functional|technical|lead)\b|\b(ebs|e business suite|oracle fusion|peoplesoft)\b'
+    category: Enterprise Apps
+    subcategory: Oracle
+  - id: dynamics
+    title: '\b(dynamics 365|d365|microsoft dynamics|dynamics (crm|ax|nav|developer|consultant))\b'
+    category: Enterprise Apps
+    subcategory: Dynamics
+  - id: erp
+    title: '\b(netsuite|erp|crm (developer|administrator|analyst)|hubspot (developer|administrator|consultant|technical consultant|specialist|architect)|marketo (developer|administrator|specialist|architect))\b'
+    category: Enterprise Apps
+    subcategory: ERP/Other
+
+  # Security
+  - id: iam
+    title: '\b(identity (and|&) access|iam|identity (engineer|architect|management|governance)|okta|sailpoint|cyberark|privileged access)\b'
+    category: Cybersecurity
+    subcategory: IAM
+  - id: appsec
+    title: '\b((application|app|product|software) security|appsec|penetration test(er|ing)?|pen ?tester|red team|offensive security|security researcher|vulnerability (researcher|engineer|analyst)|reverse engineer)\b'
+    category: Cybersecurity
+    subcategory: AppSec
+  - id: cloud-security
+    title: '\bcloud security\b'
+    category: Cybersecurity
+    subcategory: Cloud Security
+  - id: soc
+    title: '\b(soc analyst|security operations|incident response|threat (hunter|hunting|intelligence|detection)|detection (engineer|and response)|dfir|forensic(s)? (analyst|examiner)|security analyst|cyber defense|siem)\b'
+    unless: '\b(attorney|lawyer|counsel|paralegal)\b'
+    category: Cybersecurity
+    subcategory: SecOps/SOC
+  - id: grc
+    title: '\b(grc|governance,? risk|it risk|cyber risk|technology risk|security compliance|it audit(or)?|information security (analyst|manager|specialist|officer|lead)|fedramp|cmmc|security assurance|security governance)\b'
+    category: Cybersecurity
+    subcategory: GRC
+  - id: security
+    title: '\b(cyber ?security|cyber|security (engineer|architect|architecture|analyst|specialist|lead|manager|consultant|developer|researcher|eng|engineering|operations|administrator|intern|auditor)|infosec|information security|secops|security,? (risk|compliance))\b'
+    category: Cybersecurity
+    subcategory: General
+
+  # AI / ML (adjacent wording first; a bare "AI" in the title is handled further down)
+  - id: mlops
+    title: '\b(mlops|ml ops|ml (platform|infrastructure|infra|systems)|machine learning (platform|infrastructure|infra|ops|systems)|ai (platform|infrastructure|infra))\b'
+    category: AI/ML
+    subcategory: MLOps
+  - id: ml-analyst
+    title: '\b(machine learning|ml) analyst\b'
+    category: Data
+    subcategory: Data Science
+  - id: applied-scientist
+    title: '\bapplied [a-z/ ]{0,24}scientist\b|\b(machine learning|ml|ai|ai/ml|ml/ai|deep learning|nlp) scientist\b'
+    category: AI/ML
+    subcategory: Applied Scientist
+  - id: ai-research
+    title: '\b(ai|ml|machine learning|deep learning|nlp|llm|computer vision|ai/ml|reinforcement learning) research|\b(ai|ml) applied research|\bapplied (ai|ml) research|\bresearch (scientist|engineer|intern|scientist intern)\b.*\b(ai|ml|machine learning|llm|llms|nlp|vision|language|models?|multimodal|reinforcement|neuroai|alignment|interpretability|safety|pretraining|post training|inference|agents?|speech|robot learning)\b|\b(machine learning|ai|ml) researcher\b|\bresearch(er)?\b.*\b(misalignment|alignment|interpretability|evals?|frontier|pretraining|post training|rlhf)\b'
+    category: AI/ML
+    subcategory: AI Research
+  - id: ml-engineer
+    title: '\b(machine learning|ml|ai/ml|ml/ai|ai|deep learning|computer vision|cv|nlp|llm|genai|gen ai|generative ai|perception|applied ai|conversational ai|prompt|recommendation|ranking|search relevance) (software )?(engineer|developer|eng|engineering)\b'
+    category: AI/ML
+    subcategory: ML Engineer
+
+  # Database
+  - id: dba
+    title: '\b(database|db) (administrator|admin)\b|\bdba\b|\b(sql|sql server|postgres|postgresql|mysql|oracle|mongodb) (dba|administrator)\b'
+    category: Database
+    subcategory: DBA
+  - id: database-engineer
+    title: '\b(database|db) (engineer|developer|architect|reliability engineer)\b|\b(sql|pl/sql|t sql|tsql) developer\b'
+    category: Database
+    subcategory: Database Engineer
+
+  # Data
+  - id: analytics-engineer
+    title: '\banalytics engineer'
+    category: Data
+    subcategory: Analytics Engineering
+  - id: data-engineer
+    title: '\b(data|etl|big data|data platform|data warehouse|dwh|data pipeline|data infrastructure|data integration) (engineer|developer|eng|engineering)\b|\betl\b|\bdata architect\b|\bdata model(l)?er\b'
+    category: Data
+    subcategory: Data Engineering
+  - id: data-science
+    title: '\bdata scien(tist|ce)\b|\bdecision scien|\bquantitative (data )?scientist\b'
+    category: Data
+    subcategory: Data Science
+  - id: data-analyst
+    title: '\b(data|bi|business intelligence|analytics|reporting|product analytics|tableau|power ?bi|looker|sql|data visualization) (analyst|developer|engineer|manager|lead|specialist|architect|scientist|consultant|associate|intern|director)\b|\bdata (&|and) analytics\b|\bbusiness intelligence\b|\bdata analyst\b|\bdata analytics\b|\bdata (governance|steward|quality) (analyst|manager|lead|specialist)\b'
+    category: Data
+    subcategory: Data Analyst/BI
+
+  # Dev relations, docs, solutions
+  - id: devrel
+    title: '\b(developer (advocate|relations|evangelist|experience|educator)|devrel|developer advocacy)\b'
+    category: Solutions/Sales Engineering
+    subcategory: Developer Relations
+  - id: tech-writing
+    title: '\b(documentation engineer|api (writer|documentation)|docs engineer|developer documentation|software technical writer|technical writer.*\b(software|api|developer|cloud|platform|saas|it|docs)\b)\b'
+    category: Technical Writing
+    subcategory: Technical Writer
+  - id: solutions-engineer
+    title: '\b(solutions? (engineer|architect|consultant|engineering)|sales engineer|pre ?sales|presales|customer engineer|technical account manager|value engineer|enterprise architect|solution architecture|deployment (engineer|strategist)|onboarding engineer|professional services (engineer|consultant|architect)|partner (engineer|solutions engineer))\b'
+    category: Solutions/Sales Engineering
+    subcategory: Solutions Engineer
+
+  # Cloud / DevOps / SRE
+  - id: sre
+    title: '\b(sre|site reliability|production engineer)\b'
+    category: Cloud/DevOps/SRE
+    subcategory: SRE
+  - id: devops
+    title: '\b(devops|devsecops|dev ops|ci/cd|build (and|&) release|release engineer|build engineer|devex|developer productivity|developer (tooling|tools) engineer|gitops)\b'
+    category: Cloud/DevOps/SRE
+    subcategory: DevOps
+  - id: cloud
+    title: '\b(cloud|aws|azure|gcp|google cloud|kubernetes|k8s|openshift)\b.*\b(engineer|architect|developer|administrator|admin|specialist|consultant|ops|operations|lead|engineering|intern|manager|director|head)\b'
+    unless: '\b(alliance|alliances|partner|partnerships?|sales|account (executive|manager)|marketing)\b'
+    category: Cloud/DevOps/SRE
+    subcategory: Cloud Engineer
+  - id: platform-infra
+    title: '\b(platform|infrastructure|infra|systems infrastructure|observability|kubernetes|compute|storage|networking infrastructure) (engineer|engineering|developer|eng|architect|lead)\b|\binfrastructure (operations|automation)\b'
+    unless: '\b(data|ml|machine learning|physical|facilities|facility|civil|electrical|mechanical)\b'
+    category: Cloud/DevOps/SRE
+    subcategory: Platform/Infra
+
+  # QA / Test
+  - id: sdet
+    title: '\b(sdet|set|(software )?(development )?(engineer|developer) in test|test automation|automation test(ing|er)?|qa automation|automation qa|software (development )?test (engineer|developer|lead)|software (validation|verification|test|testing|quality|qa) (engineer|analyst|lead|specialist|intern)|software quality|automation engineer.*\b(qa|test)\b)\b'
+    category: QA/Test
+    subcategory: SDET/Automation
+  - id: qa
+    title: '\b(qa|quality assurance) (engineer|analyst|tester|lead|manager|automation|specialist|intern)\b|\b(software|manual|game|qa|mobile|web) tester\b|\btest analyst\b'
+    unless: '\b(shop floor|manufacturing|food|clinical|construction|pharma|gmp|welding|production|plant|supplier|medical device|laboratory|lab|regulatory|warehouse|mechanical|hardware|electrical|aerospace|materials)\b'
+    category: QA/Test
+    subcategory: Manual QA
+
+  # Software engineering (specialized first, then general)
+  - id: mobile
+    title: '\b(ios|android|mobile|react native|flutter|swift|kotlin|swiftui)\b.*\b(engineer|developer|lead|eng|architect|programmer|engineering|intern)\b|\b(engineer|developer)\b.*\b(ios|android|mobile)\b|\b(ios|android)\b'
+    category: Software Engineering
+    subcategory: Mobile
+  - id: embedded
+    title: '\b(firmware|embedded|fpga|bsp|device driver|kernel|rtos|bios|uefi|linux kernel)\b.*\b(engineer|developer|eng|programmer|architect|lead|intern|engineering)\b|\bembedded software\b|\bfirmware\b'
+    category: Software Engineering
+    subcategory: Embedded/Firmware
+  - id: game
+    title: '\b(game|gameplay|unity|unreal|graphics|rendering|engine) (programmer|engineer|developer)\b|\bgame developer\b'
+    category: Software Engineering
+    subcategory: Game
+  - id: fullstack
+    title: '\bfull ?stack\b'
+    category: Software Engineering
+    subcategory: Full-Stack
+  - id: frontend
+    title: '\b(front ?end|ui (engineer|developer)|web (developer|engineer)|(react|angular|vue|javascript|typescript) (developer|engineer))\b'
+    unless: '\b(coordinator|desk|receptionist|concierge|associate|cashier|host)\b'
+    category: Software Engineering
+    subcategory: Frontend
+  - id: backend
+    title: '\b(back ?end|server side|server (engineer|developer)|api (engineer|developer)|(java|python|golang|go|ruby|rails|node|node.js|.net|c#|c\+\+|scala|elixir|php|rust|kotlin|clojure|haskell) (developer|engineer|programmer))\b|\.net (developer|engineer|programmer)\b'
+    category: Software Engineering
+    subcategory: Backend
+  - id: forward-deployed
+    title: '\bforward deployed\b'
+    category: Software Engineering
+    subcategory: Forward Deployed
+  - id: software-engineer
+    title: '\b(software|swe|sde)\b.*\b(engineer|developer|eng|engineering|programmer|architect|intern|lead|manager)\b|\bsoftware development\b|\bprogrammer\b|\bapplications? developer\b|\bdeveloper\b|\bmember of (the )?technical staff\b|\bmts\b|\bsmart contracts?\b|\bblockchain (engineer|developer)\b|\bcompiler\b|\bengineering manager\b|\bmanager,? (software )?engineering\b|\btech(nical)? lead\b|\bfounding engineer\b|\bscientific software\b|\bsoftware engineering\b'
+    unless: '\b(real estate|land|property|residential|commercial real|business developer|developer sales)\b|^(?!.*\bsoftware\b).*\b(hardware|mechanical|electrical|manufacturing|civil|structural|chemical|test engineering manager)\b'
+    category: Software Engineering
+    subcategory: General
+  - id: ai-anywhere
+    title: '\b(ai|ml|ai/ml|artificial intelligence|genai|generative ai|agents?|agentic|llms?)\b.*\b(engineer|developer|eng|architect|builder)\b|\b(engineer|developer|architect)\b.*\b(ai|ml|ai/ml|artificial intelligence|genai|agentic|llms?)\b'
+    category: AI/ML
+    subcategory: ML Engineer
+
+  # IT support & operations, systems & network
+  - id: help-desk
+    title: '\b(help ?desk|service desk|tier [123] support|level [123] support|it support|it technician|computer technician|pc technician|technical support (specialist|analyst|technician|representative|associate|agent))\b'
+    category: IT Support & Operations
+    subcategory: Help Desk
+  - id: desktop-support
+    title: '\b(desktop support|end user (support|computing|services)|deskside|field it|it field)\b'
+    category: IT Support & Operations
+    subcategory: Desktop Support
+  - id: tech-support-engineer
+    title: '\b(technical support|tech support|application support|product support|customer support|production support|infrastructure support|it support|software support|systems support|platform support) (engineer|analyst|specialist|lead)\b|\bsupport engineering\b'
+    category: IT Support & Operations
+    subcategory: Technical Support
+  - id: network
+    title: '\b(network|networking|noc|wan|lan|cisco|juniper|firewall|voip|telecommunications|wireless network)\b.*\b(engineer|administrator|admin|architect|analyst|specialist|technician|lead|operations|engineering)\b|\bnetwork engineer\b'
+    unless: '\b(provider network|network development|network management.*(health|provider)|clinical|sales)\b'
+    category: Systems & Network
+    subcategory: Network Engineer
+  - id: os-admin
+    title: '\b(linux|unix|windows|vmware|citrix|active directory|exchange|microsoft 365|m365|o365|intune|jamf|mac|macos) (administrator|admin|engineer|systems? (administrator|engineer)|specialist)\b'
+    category: Systems & Network
+    subcategory: Linux/Windows Admin
+  - id: sysadmin
+    title: '\bsys ?admin\b|\bsystems? (administrator|admin)\b|\bit systems engineer\b|\bsystems? engineer\b.*\b(it|linux|windows|cloud|vmware|microsoft|infrastructure|network)\b'
+    category: Systems & Network
+    subcategory: SysAdmin
+  - id: business-analyst
+    title: '\b(business systems analyst|systems analyst|it business analyst|technical business analyst|business requirements analyst|requirements analyst|functional analyst)\b'
+    category: Business/Systems Analysis
+    subcategory: Business Analyst
+  - id: technical-product-manager
+    title: '\b(technical product manager|product owner|(ai|ml|data|platform|api|software|developer|infrastructure|security|cloud|saas) product manager)\b'
+    category: Technical Product/Program/Project Management
+    subcategory: Product Manager
+  - id: technical-project-manager
+    title: '\b(technical project manager|software project manager|(it|software|technical|technology|data|platform|infrastructure|security|cloud|ai|ml|digital|erp|crm) project (manager|lead))\b'
+    category: Technical Product/Program/Project Management
+    subcategory: Project Manager
+  - id: tpm
+    title: '\b(technical program manager|tpm|engineering program manager|scrum master|agile coach|release manager|(it|software|engineering|technical|technology|data|platform|infrastructure|security|cloud|ai|ml|digital|product) (program|delivery) manager)\b'
+    unless: '\b(hardware|avionics|power|enclosure|mechanical|manufacturing|npi|supply chain|space systems|propulsion|structures|launch|vehicle|aircraft|uas|construction|facilities|electrical|silicon|optics)\b'
+    category: Technical Product/Program/Project Management
+    subcategory: Program Manager
+  - id: it-ops
+    title: '\b(it|information technology) (operations|ops|specialist|analyst|engineer|administrator|admin|coordinator|associate|generalist|lead|asset|consultant|intern|internship|architect|manager)\b|\bdata cent(er|re) (technician|engineer|operations|operator|specialist|facility technician)\b|\bnoc\b|\bit\b'
+    category: IT Support & Operations
+    subcategory: IT Ops
+
+  # Analysis, management, design
+  - id: ux-research
+    title: '\b(ux research(er)?|user research(er)?|design researcher|ux researcher)\b'
+    category: UI/UX Design
+    subcategory: UX Research
+  - id: ux
+    title: '\b(ux|ui/ux|ux/ui|ui ux|user experience|user interface|interaction|motion|design systems?|conversation) (designer|design|researcher|research|writer|lead|manager|director|architect)\b|\b(product|service) (designer|design)\b|\bux\b|\bdesign technologist\b|\buser researcher\b'
+    unless: '\b(mechanical|hardware|industrial|electrical|packaging|product design engineer(ing)?)\b'
+    category: UI/UX Design
+    subcategory: Product Design
+
+  # ---------- 3. Engineering disciplines and trades that are not IT ----------
+  - id: engineering-discipline
+    it: false
+    title: '\b(mechanical|electrical|civil|structural|chemical|process|manufacturing|industrial|hardware|asic|rf|antenna|analog|optical|photonics|propulsion|aerospace|avionics|materials|metallurg|environmental|water|wastewater|geotechnical|mining|petroleum|nuclear|biomedical|packaging|controls?|heat exchanger|thermal|design release|supplier|plant|facilities|hvac|piping|launch|flight|structures|safety|ehs|electro mechanical|electromechanical|mechatronics|pcb|pcba|power|battery|energy|solar|grid|substation|transmission|automotive|vehicle|aircraft|satellite|spacecraft|rocket|weld|composites|tooling|production|construction|project architect|architectural|landscape|survey|cad|drafter|estimator|field service|cfd|silicon|post silicon|pre silicon|design verification|rtl|physical design|dft|mixed signal|serdes|asic|biology|biotech|bioprocess|lab automation|hitl|hil|hardware in the loop|gnc|radar|weapons?|missiles?|munitions|payload|guidance|optics)\b.*\b(engineer|engineering|technician|scientist|designer|manager|lead|intern|internship|architect)\b|\b(engineer|engineering|technician|scientist|designer|manager|lead|intern|internship|architect)\b.*\b(mechanical|electrical|civil|structural|chemical|manufacturing|hardware|propulsion|aerospace|avionics|water|wastewater|environmental|energy|battery|power|automotive|aircraft|satellite|spacecraft|construction|production|space systems|starship|starlink|falcon)\b'
+  - id: systems-engineering-discipline
+    it: false
+    title: '\bsystems? engineer.*\b(radar|weapons?|gnc|guidance|flight|missiles?|air defense|army|navy|air force|marine|space|satellite|propulsion|avionics|rf|sensors?|optical|payload|electro|mechanical|vehicle|aircraft|munitions|ngc2|c2|ballistic|undersea|maritime|nuclear)\b|\b(radar|weapons?|gnc|missile|avionics|rf|payload|sensor|munitions|flight|mission) systems? engineer'
+  - id: business-analyst-nonit
+    it: false
+    title: '\b(strategy|operations|revenue|media|marketing|pricing|sales|business operations|commercial|intelligence|policy|credit|risk|fraud|investment|equity|quantitative|workforce|supply|demand|merchandising|category|trade|research|planning) (&|and )?(\w+ )?analyst\b'
+    unless: '\b(data|security|cyber|systems|it|network|soc|threat)\b'
+  - id: non-tech-program
+    it: false
+    title: '\b(workplace|sustainability|facilities|real estate|events?|community|people|learning|education|benefits|philanthropy|policy|climate|supplier|procurement|esg|dei|diversity|inclusion|social impact|grants?|clinical|construction|internship|intern|university|campus|recruiting|marketing|brand|partnership|partnerships|enablement|training|safety|compliance|legal|finance|fundraising|volunteer|wellness|travel|permit|commercial|corporate) (program|project) (manager|lead|coordinator|director)\b'
+  - id: research-ambiguous
+    ambiguous: true
+    title: '\bresearch (scientist|engineer)\b|\bresearcher\b'
+    category: AI/ML
+    subcategory: AI Research
+  - id: trades-service
+    it: false
+    title: '\b(technician|tech|mechanic|electrician|plumb|welder|machinist|operator|driver|installer|assembler|material handler|warehouse|forklift|associate production|maintenance|janitor|cleaner|custodian|housekeep|cook|chef|barista|server|bartender|cashier|store|retail|key holder|front desk|room attendant|security officer|security guard|personal trainer|coach|teacher|tutor|instructor|professor|babysitter|nanny|leasing|real estate|property manager|superintendent|inspector|carpenter|painter|roofing|landscap|scientist|chemist|biologist|physicist|laboratory|lab|lifeguard|guard|stylist|attendant|porter|valet|dispatcher|courier|pilot|deckhand|crew)\b'
+
+  # ---------- 4. Ambiguous titles: the description decides ----------
+  - id: security-ambiguous
+    ambiguous: true
+    title: '\bsecurity\b'
+    category: Cybersecurity
+    subcategory: General
+  - id: software-ambiguous
+    ambiguous: true
+    title: '\bsoftware\b'
+    category: Software Engineering
+    subcategory: General
+  - id: product-manager
+    ambiguous: true
+    title: '\b(product manager|product management|product lead|head of product|director,? (of )?product|(vp|vice president|svp),? (of )?products?|chief product officer|group product manager|product gm)\b'
+    threshold: 3
+    category: Technical Product/Program/Project Management
+    subcategory: Product Manager
+  - id: program-manager
+    ambiguous: true
+    threshold: 6
+    title: '\b(program manager|program management|program lead|delivery manager)\b'
+    category: Technical Product/Program/Project Management
+    subcategory: Program Manager
+  - id: project-manager
+    ambiguous: true
+    title: '\b(project manager|project management|project lead|project coordinator)\b'
+    category: Technical Product/Program/Project Management
+    subcategory: Project Manager
+  - id: designer
+    ambiguous: true
+    title: '\bdesigner\b|\bdesign lead\b|\bdesign (manager|director)\b'
+    category: UI/UX Design
+    subcategory: Product Design
+  - id: solutions-ambiguous
+    ambiguous: true
+    title: '\b(solutions? specialist|implementation (engineer|consultant|specialist|manager)|integration (engineer|architect|developer|specialist)|technical (consultant|solutions|specialist|sales|success)|partner engineer)\b'
+    category: Solutions/Sales Engineering
+    subcategory: Solutions Engineer
+  - id: business-analyst-ambiguous
+    ambiguous: true
+    title: '\bbusiness analyst\b|\bbusiness analysis\b'
+    category: Business/Systems Analysis
+    subcategory: Business Analyst
+  - id: technical-writer-ambiguous
+    ambiguous: true
+    title: '\btechnical (writer|writing|documentation|editor)\b|\bdocumentation (specialist|writer)\b'
+    category: Technical Writing
+    subcategory: Technical Writer
+  - id: support-engineer
+    ambiguous: true
+    title: '\bsupport (engineer|analyst)\b'
+    category: IT Support & Operations
+    subcategory: Technical Support
+  - id: field-engineer
+    ambiguous: true
+    title: '\bfield (service )?engineer\b'
+    category: IT Support & Operations
+    subcategory: IT Ops
+  - id: reliability-ambiguous
+    ambiguous: true
+    title: '\breliability engineer'
+    category: Cloud/DevOps/SRE
+    subcategory: SRE
+  - id: qa-ambiguous
+    ambiguous: true
+    threshold: 8
+    title: '\b(quality|qa|test|testing|validation|verification|automation) (engineer|engineering|lead|analyst)\b'
+    category: QA/Test
+    subcategory: SDET/Automation
+  - id: systems-engineer
+    ambiguous: true
+    threshold: 8
+    scoreCategory: true
+    title: '\bsystems? engineer'
+    category: Systems & Network
+    subcategory: SysAdmin
+  - id: architect-ambiguous
+    ambiguous: true
+    scoreCategory: true
+    title: '\barchitect\b'
+    category: Software Engineering
+    subcategory: General
+  - id: engineer-ambiguous
+    ambiguous: true
+    scoreCategory: true
+    title: '\b(engineer|engineering|eng)\b'
+    category: Software Engineering
+    subcategory: General
+  - id: analyst-ambiguous
+    ambiguous: true
+    threshold: 8
+    scoreCategory: true
+    title: '\banalyst\b'
+    category: Data
+    subcategory: Data Analyst/BI
+  - id: tech-generic-ambiguous
+    ambiguous: true
+    threshold: 8
+    scoreCategory: true
+    title: '\b(data|technology|technical|tech|digital|automation|systems?|computer|cloud|ai|ml)\b'
+    category: Software Engineering
+    subcategory: General
+
+# Software Engineering / General gets a subcategory from these title words (first hit wins).
+softwareSubcategories:
+  - {subcategory: Full-Stack, title: '\bfull ?stack\b'}
+  - {subcategory: Frontend, title: '\b(front ?end|ui|web|react|angular|vue)\b'}
+  - {subcategory: Backend, title: '\b(back ?end|api|apis|server|services|payments|billing)\b'}
+  - {subcategory: Mobile, title: '\b(ios|android|mobile)\b'}
+  - {subcategory: Embedded/Firmware, title: '\b(embedded|firmware|kernel|drivers?)\b'}
+  - {subcategory: Game, title: '\b(game|gameplay|graphics|rendering)\b'}
+  - {subcategory: Platform, title: '\b(platform|infrastructure|infra|distributed systems|systems|reliability|cloud|compiler|compilers|storage|database|runtime|developer tools|tooling|performance)\b'}
+
+# Description fallback for ambiguous titles.
+fallback:
+  # IT if (distinct IT terms) - (distinct non-IT terms) >= threshold
+  threshold: 5
+  # only the start of the description is read (role summary + requirements come first)
+  maxChars: 10000
+  itTerms: [software, software development, software engineering, programming, coding, codebase, source code,
+            api, apis, rest api, rest apis, microservices, backend, back end, frontend, front end, full stack,
+            python, java, javascript, typescript, golang, c++, c#, .net, sql, nosql, database, databases,
+            cloud, aws, azure, gcp, google cloud, kubernetes, docker, terraform, ci cd, devops, linux, git,
+            github, agile, scrum, machine learning, data pipeline, data pipelines, etl, data warehouse, spark,
+            airflow, kafka, snowflake, tableau, power bi, cybersecurity, network security, firewall, firewalls,
+            active directory, servicenow, salesforce, saas, distributed systems, algorithms, object oriented,
+            unit tests, unit testing, test automation, selenium, debugging, infrastructure as code,
+            observability, react, node.js, ios, android, mobile app, web applications, web application, llm,
+            llms, deep learning, pytorch, tensorflow, computer science, tcp ip, dns, vpn, help desk,
+            operating systems, scripting, bash, powershell, jira, figma, user research, wireframes, prototypes,
+            information technology, it infrastructure, endpoint, troubleshooting, technical documentation,
+            data modeling, data analysis, dashboards, ai models, generative ai, product roadmap, engineering teams,
+            language models, neural networks, reinforcement learning, ai safety, ai systems, evals, interpretability,
+            model training, fine tuning, inference, gpus]
+  nonItTerms: [patient, patients, clinical, nursing, manufacturing, mechanical, hvac, welding, machining, cnc,
+               aircraft, propulsion, pcb, schematic, schematics, solidworks, catia, gd t, autocad, construction,
+               civil, structural, assembly line, production line, osha, chemistry, laboratory, wastewater,
+               circuits, oscilloscope, soldering, thermal, fluid dynamics, cad, creo, nx, plc, plcs, scada,
+               hardware design, power electronics, rf, fabrication, machinery, blueprints, forklift, retail,
+               store, customers in store, sales quota, quota, commission, footwear, apparel, merchandising,
+               cfd, aerodynamics, radar, missile, weapons, avionics, rtl, silicon, verilog, systemverilog,
+               wet lab, assays, biology]
+  # Categories for ambiguous rules with scoreCategory: the category with the most distinct terms wins when it
+  # has at least minCategoryTerms; otherwise the rule's own category is used.
+  minCategoryTerms: 3
+  categories:
+    - category: Software Engineering
+      subcategory: General
+      terms: [software development, api, apis, microservices, backend, frontend, react, java, python,
+              distributed systems, algorithms, code reviews, object oriented, unit tests, typescript, golang]
+    - category: Data
+      subcategory: Data Engineering
+      terms: [data pipeline, data pipelines, etl, spark, airflow, data warehouse, dbt, kafka, snowflake,
+              data modeling, databricks, bigquery, redshift, data lake]
+    - category: Data
+      subcategory: Data Analyst/BI
+      terms: [tableau, power bi, looker, dashboards, sql, reporting, data visualization, excel, kpis,
+              business intelligence, data analysis]
+    - category: AI/ML
+      subcategory: ML Engineer
+      terms: [machine learning, pytorch, tensorflow, llm, llms, deep learning, model training, nlp,
+              computer vision, generative ai, ai models, inference, fine tuning]
+    - category: Cloud/DevOps/SRE
+      subcategory: DevOps
+      terms: [kubernetes, terraform, ci cd, docker, infrastructure as code, aws, sre, observability, ansible,
+              helm, prometheus, grafana, gcp, azure]
+    - category: Cybersecurity
+      subcategory: General
+      terms: [security, vulnerability, vulnerabilities, siem, threat, incident response, penetration testing,
+              soc, nist, iso 27001, encryption, zero trust]
+    - category: QA/Test
+      subcategory: SDET/Automation
+      terms: [test automation, selenium, test cases, test plans, regression testing, cypress, playwright,
+              test scripts, quality assurance, defects]
+    - category: Systems & Network
+      subcategory: SysAdmin
+      terms: [active directory, windows server, vmware, linux, network, cisco, firewall, dns, dhcp, tcp ip,
+              servers, virtualization, patching, backup]
+    - category: IT Support & Operations
+      subcategory: Help Desk
+      terms: [help desk, ticketing, troubleshooting, end users, desktop support, hardware and software,
+              service desk, laptops, printers, onboarding]

@@ -1,7 +1,6 @@
 package com.cya.pipeline;
 
 import com.cya.adapters.RawJob;
-import com.cya.pipeline.NormalizedJob.WorkMode;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -15,13 +14,19 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** RawJob -> NormalizedJob: clean title, HTML -> text, canonical URL, location, work mode, salary, hashes. */
+/**
+ * RawJob -> NormalizedJob: clean title, HTML -> text, canonical URL, location, hashes, and the ATS's structured
+ * hints. Work mode, salary and everything else derived from text is the classifier's job
+ * ({@link com.cya.pipeline.classify.JobClassifier}).
+ */
 @Component
 public class Normalizer {
 
@@ -33,7 +38,6 @@ public class Normalizer {
             "utm_medium", "utm_campaign", "utm_term", "utm_content", "trk", "ashby_jid_source");
     private static final Pattern BLANK_LINES = Pattern.compile("\\n{3,}");
     private static final Pattern SPACES = Pattern.compile("[ \\t\\x0B\\f\\r\\u00A0]+");
-    private static final Pattern HYBRID = Pattern.compile("\\bhybrid\\b", Pattern.CASE_INSENSITIVE);
 
     private final LocationParser locations;
 
@@ -54,37 +58,29 @@ public class Normalizer {
                 raw.extra(RawJob.Extra.CITY), raw.extra(RawJob.Extra.LOCATION_FALLBACK));
         var loc = locations.parse(raw.locationRaw(), hints);
 
+        // Same formula as before Phase 2 (yearly structured salary only), so stored hashes stay valid.
         BigDecimal salaryMin = null, salaryMax = null;
-        String currency = null;
-        // Only yearly structured salaries for now; free-text salary parsing is Phase 2 (SalaryParser).
         if ("YEAR".equals(raw.extra(RawJob.Extra.SALARY_INTERVAL))) {
             salaryMin = decimal(raw.extra(RawJob.Extra.SALARY_MIN));
             salaryMax = decimal(raw.extra(RawJob.Extra.SALARY_MAX));
-            currency = raw.extra(RawJob.Extra.SALARY_CURRENCY);
-            if (salaryMin == null && salaryMax == null) currency = null;
         }
-
         String contentHash = sha256(String.join("\u0001",
                 Objects.toString(title, ""), Objects.toString(url, ""), Objects.toString(raw.locationRaw(), ""),
                 Objects.toString(description, ""), Objects.toString(salaryMin, ""), Objects.toString(salaryMax, "")));
 
         return new NormalizedJob(externalId, title, url, urlHash, description, collapse(raw.locationRaw()),
-                loc.city(), loc.state(), loc.country(), loc.us(), loc.confidence(), workMode(raw, loc), salaryMin, salaryMax,
-                currency, raw.postedAt(), contentHash);
+                loc.city(), loc.state(), loc.country(), loc.us(), loc.confidence(), loc.remote(), hints(raw),
+                raw.postedAt(), contentHash, null);
     }
 
-    static WorkMode workMode(RawJob raw, LocationParser.ParsedLocation loc) {
-        String explicit = raw.extra(RawJob.Extra.WORK_MODE);
-        if (explicit != null) {
-            try {
-                return WorkMode.valueOf(explicit);
-            } catch (IllegalArgumentException ignored) {
-                // fall through to text heuristics
-            }
-        }
-        if (loc.remote()) return WorkMode.REMOTE;
-        if (raw.locationRaw() != null && HYBRID.matcher(raw.locationRaw()).find()) return WorkMode.HYBRID;
-        return WorkMode.UNKNOWN;
+    /** The ATS's structured fields worth keeping; the company name is per source, not per job. */
+    static Map<String, String> hints(RawJob raw) {
+        var h = new TreeMap<String, String>();
+        raw.extra().forEach((k, v) -> {
+            if (v != null && !v.isBlank() && !RawJob.Extra.COMPANY_NAME.equals(k)) h.put(k, v.strip());
+        });
+        if (raw.salaryRaw() != null && !raw.salaryRaw().isBlank()) h.put(RawJob.Extra.SALARY_TEXT, raw.salaryRaw().strip());
+        return h;
     }
 
     /** HTML to readable plain text: block elements become line breaks, entities decoded, whitespace tidied. */

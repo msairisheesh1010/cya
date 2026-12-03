@@ -64,13 +64,13 @@ Open Claude Code in VS Code and start with Phase 0.
 ## Phase 2 — IT classifier, search, API
 > Do Phase 2 per CLAUDE.md sections 9, 10, 11:
 > 1. ItClassifier with rules in YAML (title first, description fallback), level detection,
->    work-mode detection, TechTagger, SalaryParser. 100+ real-title unit tests; non-IT jobs dropped.
+>    work-mode detection, TechTagger, SalaryParser. 100+ real-title unit tests; non-IT jobs marked and hidden from search (kept in Postgres).
 > 2. Meilisearch indexer with the settings in section 10; reindex command.
 > 3. REST API: jobs search with facets, job detail, job status, saved searches, admin sources/stats.
 > 4. In-process NewJobEvent bus and the SSE `/api/stream` endpoint with heartbeat.
 > Show the plan first.
 
-**Verify:** `curl "localhost:8080/api/jobs?q=java&category=Software%20Engineering&since=24h"` returns results + facet counts; classifier tests pass; `curl -N localhost:8080/api/stream` receives a `new-job` event when a new job is detected.
+**Verify:** `curl "localhost:8081/api/jobs?q=java&category=Software%20Engineering&since=24h"` returns results + facet counts; classifier tests pass; `curl -N localhost:8081/api/stream` receives a `new-job` event when a new job is detected.
 
 ---
 
