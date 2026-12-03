@@ -28,6 +28,9 @@ public final class ItClassifier {
 
     private record CategoryRef(String category, String subcategory) {}
 
+    private record Rescue(String id, Pattern title, Pattern unless, int threshold, TermMatcher<String> terms,
+                          String category, String subcategory) {}
+
     private static final String SOFTWARE = "Software Engineering";
     private static final String GENERAL = "General";
 
@@ -40,6 +43,7 @@ public final class ItClassifier {
     private final TermMatcher<String> nonItTerms;
     private final TermMatcher<String> categoryTerms; // value = index into categoryRefs, as text
     private final List<CategoryRef> categoryRefs = new ArrayList<>();
+    private final List<Rescue> rescues = new ArrayList<>();
 
     public ItClassifier(ItRules def) {
         this.version = def.version();
@@ -71,6 +75,15 @@ public final class ItClassifier {
             for (String t : c.terms()) cats.add(TermMatcher.term(t, idx + "\u0000" + Tokens.normalizeTerm(t)));
         }
         this.categoryTerms = new TermMatcher<>(cats);
+        if (def.rescues() != null) {
+            for (var r : def.rescues()) {
+                rescues.add(new Rescue(r.id(), Pattern.compile(r.title()),
+                        r.unless() == null ? null : Pattern.compile(r.unless()), r.threshold(),
+                        new TermMatcher<>(r.terms().stream().map(t -> TermMatcher.term(t, Tokens.normalizeTerm(t)))
+                                .toList()),
+                        r.category(), r.subcategory()));
+            }
+        }
     }
 
     public int version() {
@@ -88,6 +101,19 @@ public final class ItClassifier {
      *                        when an ambiguous title needs them
      */
     public Result classify(String normalizedTitle, Supplier<Tokens> description) {
+        Result result = byRules(normalizedTitle, description);
+        if (result.it()) return result;
+        for (Rescue r : rescues) {
+            if (!r.title().matcher(normalizedTitle).find()) continue;
+            if (r.unless() != null && r.unless().matcher(normalizedTitle).find()) continue;
+            if (r.terms().distinct(description.get()).size() >= r.threshold()) {
+                return new Result(true, r.category(), r.subcategory(), r.id() + ":description");
+            }
+        }
+        return result;
+    }
+
+    private Result byRules(String normalizedTitle, Supplier<Tokens> description) {
         for (Rule r : rules) {
             if (!r.title().matcher(normalizedTitle).find()) continue;
             if (r.unless() != null && r.unless().matcher(normalizedTitle).find()) continue;

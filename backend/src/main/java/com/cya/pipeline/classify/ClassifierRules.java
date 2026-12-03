@@ -18,7 +18,15 @@ public final class ClassifierRules {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ItRules(int version, String strongIt, List<RuleDef> rules, List<SubcategoryDef> softwareSubcategories,
-                          FallbackDef fallback) {}
+                          FallbackDef fallback, List<RescueDef> rescues) {}
+
+    /**
+     * Second chance for a title the rules called non-IT: IT if the description has at least {@code threshold}
+     * distinct {@code terms}. Only non-IT results are rescued, so it never turns an IT job into non-IT.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record RescueDef(String id, String title, String unless, int threshold, List<String> terms,
+                            String category, String subcategory) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RuleDef(String id, String title, String unless, Boolean it, Boolean ambiguous, Boolean scoreCategory,

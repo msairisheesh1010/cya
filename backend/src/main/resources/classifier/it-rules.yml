@@ -9,7 +9,7 @@
 #                               otherwise not IT. scoreCategory lets description keywords pick the category.
 #   threshold: N             -> (ambiguous rules) a stricter description score than fallback.threshold
 #   unless: <regex>          -> skip this rule when the title also matches; STRONG_IT = strongIt below.
-version: 9
+version: 10
 
 strongIt: '\b(software|developer|programmer|devops|sre|site reliability|data (engineer|scientist)|machine learning|ml engineer|cloud|cyber|information security|it (support|specialist|manager|director|technician|analyst|engineer|administrator)|systems? administrator|network (engineer|administrator)|database|full ?stack|front ?end|back ?end|ios|android|sdet|informatics)\b'
 
@@ -458,6 +458,23 @@ softwareSubcategories:
   - {subcategory: Platform, title: '\b(platform|infrastructure|infra|distributed systems|systems|reliability|cloud|compiler|compilers|storage|database|runtime|developer tools|tooling|performance)\b'}
 
 # Description fallback for ambiguous titles.
+
+# Second chance for titles the rules above called non-IT (never the reverse).
+rescues:
+  # Any "Product Manager" title (not "Product Marketing Manager", which never matches) whose description
+  # reads like a software product job. Insurance product managers stay non-IT: they are pricing/filing roles.
+  - id: product-manager-rescue
+    title: '\bproduct manager\b'
+    unless: '\binsurance\b'
+    threshold: 3
+    category: Technical Product/Program/Project Management
+    subcategory: Product Manager
+    terms: [software, platform, platforms, api, apis, data, engineering team, engineering teams, engineers,
+            engineering, developers, developer, saas, cloud, integrations, integration, technical, sdk,
+            machine learning, ai, mobile app, web app, analytics, sql, agile, scrum, sprint, sprints, jira,
+            backlog, user stories, technical requirements, product requirements, prd, a/b testing,
+            experimentation, ux, user experience, b2b software, enterprise software, infrastructure,
+            automation, workflows, dashboards, microservices, llm, llms]
 fallback:
   # IT if (distinct IT terms) - (distinct non-IT terms) >= threshold
   threshold: 5

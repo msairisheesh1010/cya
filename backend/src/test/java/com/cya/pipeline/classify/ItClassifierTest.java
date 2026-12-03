@@ -228,6 +228,81 @@ class ItClassifierTest {
         assertThat(classify("Senior Product Manager, Lending", "").level()).isEqualTo(Classification.Level.SENIOR);
     }
 
+    // ---------------------------------------------------------------- product manager rescue
+
+    @ParameterizedTest(name = "{0} + software description -> Technical PM (rescued)")
+    @CsvSource(delimiter = '|', textBlock = """
+            Product Manager
+            Senior Product Manager, Heart Health
+            Product Manager, Legal Data
+            Product Manager | Procurement
+            Senior Product Manager, Transportation & Logistics
+            Product Manager- Restaurant Operations
+            Global Product Manager
+            """)
+    void nonItProductManagerTitlesAreRescuedBySoftwareDescriptions(String title) {
+        Classification c = classify(title, SAAS);
+        assertThat(c.it()).as("rule=%s", c.rule()).isTrue();
+        assertThat(c.category()).isEqualTo("Technical Product/Program/Project Management");
+        assertThat(c.subcategory()).isEqualTo("Product Manager");
+    }
+
+    @ParameterizedTest(name = "{0} + non-tech description stays non-IT")
+    @CsvSource(delimiter = '|', textBlock = """
+            Product Manager
+            Senior Product Manager, Heart Health
+            Product Manager, Legal Data
+            Filtration Product Manager - California and Pacific Northwest
+            """)
+    void productManagersWithoutSoftwareDescriptionStayNonIt(String title) {
+        assertThat(classify(title, NON_TECH).it()).isFalse();
+    }
+
+    @Test
+    void rescueRuleIdIsRecordedWhenTheRulesSaidNonIt() {
+        // "procurement" is a finance-legal-admin exclusion; the description rescues it
+        assertThat(classify("Product Manager | Procurement", SAAS).rule())
+                .isEqualTo("product-manager-rescue:description");
+    }
+
+    @Test
+    void rescueCountsDistinctItTermsAgainstTheThreshold() {
+        // threshold 3: "software", "data", "technical"
+        assertThat(classify("Product Manager, Legal Data",
+                "You will work with software and data teams on technical topics.").it()).isTrue();
+        assertThat(classify("Product Manager, Legal Data", "You will work with software and data teams.").it())
+                .isFalse();
+    }
+
+    @Test
+    void rescueIgnoresNonItWordsInTheDescription() {
+        // A hospital product: many non-IT terms, but enough IT terms to pass the rescue.
+        String d = "Our hospital patients and nurses use the platform. You will write product requirements, work "
+                + "with engineers on APIs and data, and manage the backlog with clinicians and pharmacists.";
+        Classification c = classify("Senior Product Manager, Heart Health", d);
+        assertThat(c.it()).as("rule=%s", c.rule()).isTrue();
+    }
+
+    @ParameterizedTest(name = "{0} stays non-IT even with a software description")
+    @CsvSource(delimiter = '|', textBlock = """
+            Insurance Product Manager
+            Senior Insurance Product Manager
+            Staff Product Manager, Legal & Insurance
+            Product Marketing Manager
+            Senior Product Marketing Manager, Payments
+            """)
+    void insuranceAndProductMarketingAreNeverRescued(String title) {
+        Classification c = classify(title, SAAS + SAAS);
+        assertThat(c.it()).as("rule=%s", c.rule()).isFalse();
+    }
+
+    @Test
+    void rescueNeverChangesJobsTheRulesAlreadyCalledIt() {
+        assertThat(classify("Staff Technical Product Manager", NON_TECH).rule()).isEqualTo("technical-product-manager");
+        assertThat(classify("Senior Product Manager, Lending", NON_TECH).rule()).isEqualTo("finance-product-manager");
+        assertThat(classify("Product Manager", SAAS + SAAS).rule()).isEqualTo("product-manager:description");
+    }
+
     // ---------------------------------------------------------------- ambiguous titles: description decides
 
     private static final String SAAS = """

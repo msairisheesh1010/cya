@@ -93,6 +93,9 @@ cd backend
 Rules, not a model: `backend/src/main/resources/classifier/it-rules.yml` (IT/non-IT, category,
 subcategory; title first, description decides ambiguous titles) and `tech-tags.yml`. Level, work mode,
 employment type, visa sponsorship and salary come from small detectors in `pipeline/classify/`.
+A `rescues:` section gives titles the rules called non-IT a second chance: for example, any
+"Product Manager" title (not Product Marketing, not insurance) becomes a Technical PM if its description has
+at least 3 distinct software terms (software, platform, API, data, engineering team...).
 Every decision stores the rule id that made it (`jobs.classifier_rule`), so you can see why a job was
 classified the way it was. To tune without rebuilding, point `CYA_CLASSIFIER_RULES_PATH` (or
 `CYA_CLASSIFIER_TAGS_PATH`) at an edited copy, bump its `version:`, and run `./cya classify`.
