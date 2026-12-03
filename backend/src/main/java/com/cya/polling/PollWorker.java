@@ -33,9 +33,11 @@ public class PollWorker {
     private final PollRunRepository runs;
     private final PollTiming timing;
     private final PollingProperties props;
+    private final TierManager tiers;
 
     public PollWorker(AdapterRegistry adapters, HttpFetcher http, HostRateLimiter rateLimiter, JobPipeline pipeline,
-                      SourceRepository sources, PollRunRepository runs, PollTiming timing, PollingProperties props) {
+                      SourceRepository sources, PollRunRepository runs, PollTiming timing, PollingProperties props,
+                      TierManager tiers) {
         this.adapters = adapters;
         this.http = http;
         this.rateLimiter = rateLimiter;
@@ -44,6 +46,7 @@ public class PollWorker {
         this.runs = runs;
         this.timing = timing;
         this.props = props;
+        this.tiers = tiers;
     }
 
     /**
@@ -102,6 +105,9 @@ public class PollWorker {
                     timing.nextAfterSuccess(s.tier(), Instant.now()));
             runs.record(s.id(), started, ms, PollOutcome.Kind.SUCCESS, r.httpStatus(), p.listed(), p.newJobs(),
                     p.closed(), null);
+            // First sync done: we now know how many US jobs the board has, so tier it right away
+            // (a discovered COLD board with many US jobs should not wait 6h for its next poll).
+            if (s.neverSynced()) tiers.retierSource(s.id());
         }
         return new PollOutcome(s, PollOutcome.Kind.SUCCESS, r.httpStatus(), ms, p, null);
     }

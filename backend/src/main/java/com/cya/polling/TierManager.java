@@ -1,51 +1,93 @@
 package com.cya.polling;
 
+import com.cya.config.PollingProperties;
+import com.cya.config.TieringProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Re-tiers sources daily by how often they post (CLAUDE.md §7): >= 5 new jobs/week -> HOT, >= 1 -> WARM,
- * else COLD. Baseline jobs (first sync) don't count, and sources younger than a week keep their seed tier
- * because a partial week would under-count them.
+ * Picks each synced source's poll tier as the higher of two signals:
+ * <ul>
+ *   <li><b>size</b> — open US jobs: >= hotOpenUsJobs -> HOT, >= warmOpenUsJobs -> WARM, else COLD.
+ *       Known right after the first (baseline) sync, so discovered COLD boards are promoted at once.</li>
+ *   <li><b>frequency</b> — new (non-baseline) jobs in the last 7 days: >= hotNewPerWeek -> HOT,
+ *       >= warmNewPerWeek -> WARM (CLAUDE.md §7). Only counted once a source has a week of history.</li>
+ * </ul>
+ * Runs for one source after its first sync (PollWorker, discover) and daily for all sources. When a tier
+ * changes, next_poll_at is pulled in so a promotion takes effect now, not after the old, longer interval.
+ * The daily @Scheduled run only fires in continuous mode (SchedulingConfig).
  */
 @Component
-@ConditionalOnProperty(name = "cya.polling.enabled", havingValue = "true")
 public class TierManager {
 
     private static final Logger log = LoggerFactory.getLogger(TierManager.class);
 
-    static final int HOT_PER_WEEK = 5;
-    static final int WARM_PER_WEEK = 1;
-
     private final JdbcClient jdbc;
+    private final TieringProperties tiering;
+    private final PollingProperties polling;
 
-    public TierManager(JdbcClient jdbc) {
+    public TierManager(JdbcClient jdbc, TieringProperties tiering, PollingProperties polling) {
         this.jdbc = jdbc;
+        this.tiering = tiering;
+        this.polling = polling;
     }
 
     @Scheduled(cron = "${cya.polling.retier-cron:0 15 4 * * *}")
-    public void retier() {
-        int changed = jdbc.sql("""
-                        UPDATE company_sources s SET poll_tier = x.tier
-                        FROM (
-                            SELECT s2.id,
-                                   CASE WHEN count(j.id) >= :hot THEN 'HOT'
-                                        WHEN count(j.id) >= :warm THEN 'WARM'
-                                        ELSE 'COLD' END AS tier
-                            FROM company_sources s2
-                            LEFT JOIN jobs j ON j.source_id = s2.id AND NOT j.baseline
-                                             AND j.first_seen_at > now() - interval '7 days'
-                            WHERE s2.created_at < now() - interval '7 days'
-                            GROUP BY s2.id
-                        ) x
-                        WHERE x.id = s.id AND s.poll_tier <> x.tier
-                        """)
-                .param("hot", HOT_PER_WEEK).param("warm", WARM_PER_WEEK)
-                .update();
+    public void retierAll() {
+        int changed = retier(null);
         log.info("retier done changedSources={}", changed);
+    }
+
+    /** Re-tiers one source (after its first sync). Returns 1 if its tier changed. */
+    public int retierSource(long sourceId) {
+        return retier(sourceId);
+    }
+
+    /** @param sourceId one source, or null for every synced source */
+    public int retier(Long sourceId) {
+        return jdbc.sql("""
+                        WITH stats AS (
+                            SELECT s.id,
+                                   count(j.id) FILTER (WHERE j.closed_at IS NULL) AS open_us,
+                                   count(j.id) FILTER (WHERE NOT j.baseline
+                                                       AND j.first_seen_at > now() - interval '7 days') AS new_week,
+                                   s.created_at < now() - make_interval(secs => :minAgeSecs) AS has_history
+                            FROM company_sources s
+                            LEFT JOIN jobs j ON j.source_id = s.id
+                            WHERE s.last_success_at IS NOT NULL AND s.status <> 'DISABLED'
+                              AND (CAST(:sourceId AS BIGINT) IS NULL OR s.id = :sourceId)
+                            GROUP BY s.id, s.created_at
+                        ), ranked AS (
+                            SELECT id, GREATEST(
+                                CASE WHEN open_us >= :hotOpen THEN 2 WHEN open_us >= :warmOpen THEN 1 ELSE 0 END,
+                                CASE WHEN NOT has_history THEN 0
+                                     WHEN new_week >= :hotNew THEN 2 WHEN new_week >= :warmNew THEN 1 ELSE 0 END
+                            ) AS rank
+                            FROM stats
+                        ), target AS (
+                            SELECT id,
+                                   CASE rank WHEN 2 THEN 'HOT' WHEN 1 THEN 'WARM' ELSE 'COLD' END AS tier,
+                                   CASE rank WHEN 2 THEN :hotSecs WHEN 1 THEN :warmSecs ELSE :coldSecs END AS secs
+                            FROM ranked
+                        )
+                        UPDATE company_sources s
+                        SET poll_tier = t.tier,
+                            next_poll_at = LEAST(s.next_poll_at, now() + make_interval(secs => t.secs))
+                        FROM target t
+                        WHERE t.id = s.id AND s.poll_tier <> t.tier
+                        """)
+                .param("sourceId", sourceId)
+                .param("minAgeSecs", tiering.frequencyMinAge().toSeconds())
+                .param("hotOpen", tiering.hotOpenUsJobs())
+                .param("warmOpen", tiering.warmOpenUsJobs())
+                .param("hotNew", tiering.hotNewPerWeek())
+                .param("warmNew", tiering.warmNewPerWeek())
+                .param("hotSecs", polling.tiers().hot().toSeconds())
+                .param("warmSecs", polling.tiers().warm().toSeconds())
+                .param("coldSecs", polling.tiers().cold().toSeconds())
+                .update();
     }
 }

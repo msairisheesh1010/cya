@@ -47,6 +47,11 @@ public class AshbyAdapter implements JobSourceAdapter {
     }
 
     @Override
+    public String apiHost() {
+        return "api.ashbyhq.com";
+    }
+
+    @Override
     public FetchResult fetch(CompanySource source, FetchContext ctx) {
         String board = requiredConfig(source.config(), "boardName");
         URI uri = URI.create(BASE + URLEncoder.encode(board, StandardCharsets.UTF_8) + "?includeCompensation=true");

@@ -35,6 +35,17 @@ public class SourceRepository {
         return jdbc.sql(SELECT + " ORDER BY s.source_key").query(mapper).list();
     }
 
+    public List<CompanySource> findByIds(List<Long> ids) {
+        var out = new java.util.ArrayList<CompanySource>();
+        // Chunked: an IN list expands to one bind parameter per id.
+        for (int i = 0; i < ids.size(); i += 1000) {
+            var chunk = ids.subList(i, Math.min(ids.size(), i + 1000));
+            out.addAll(jdbc.sql(SELECT + " WHERE s.id IN (:ids) ORDER BY s.id").param("ids", chunk)
+                    .query(mapper).list());
+        }
+        return out;
+    }
+
     /**
      * Atomically claims up to {@code limit} due sources by pushing their next_poll_at forward by {@code lease}.
      * SKIP LOCKED + the lease mean two scheduler instances (or ticks) never poll the same source at once,

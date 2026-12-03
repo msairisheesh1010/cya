@@ -46,6 +46,11 @@ public class LeverAdapter implements JobSourceAdapter {
     }
 
     @Override
+    public String apiHost() {
+        return "api.lever.co";
+    }
+
+    @Override
     public FetchResult fetch(CompanySource source, FetchContext ctx) {
         String site = requiredConfig(source.config(), "site");
         URI uri = URI.create(BASE + URLEncoder.encode(site, StandardCharsets.UTF_8) + "?mode=json");

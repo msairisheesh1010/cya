@@ -52,6 +52,19 @@ class HostRateLimiterTest {
     }
 
     @Test
+    void statsReportRequestsAndRatePerHost() throws InterruptedException {
+        var l = limiter(2.0, 1, Map.of());
+        for (int i = 0; i < 5; i++) l.acquire("api.lever.co");   // granted at 0, .5, 1, 1.5, 2 s
+        l.acquire("api.ashbyhq.com");
+
+        var lever = l.stats().get("api.lever.co");
+        assertThat(lever.requests()).isEqualTo(5);
+        assertThat(lever.perSecond()).isEqualTo(2.0);
+        assertThat(lever.limitPerSecond()).isEqualTo(2.0);
+        assertThat(l.stats().get("api.ashbyhq.com").perSecond()).isZero(); // one request: no rate yet
+    }
+
+    @Test
     void perHostAndSubdomainOverrides() {
         var l = limiter(2.0, 2, Map.of("api.lever.co", new HostLimit(5, 5),
                 ".myworkdayjobs.com", new HostLimit(1, 1)));

@@ -13,4 +13,9 @@ public interface JobSourceAdapter {
     SourceType type();
 
     FetchResult fetch(CompanySource source, FetchContext ctx);
+
+    /** Host the adapter calls, for load reporting (requests/sec per host); null if it varies per source. */
+    default String apiHost() {
+        return null;
+    }
 }

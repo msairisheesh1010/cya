@@ -26,4 +26,8 @@ public class AdapterRegistry {
     public Optional<JobSourceAdapter> find(SourceType type) {
         return Optional.ofNullable(byType.get(type));
     }
+
+    public java.util.Collection<JobSourceAdapter> all() {
+        return java.util.Collections.unmodifiableCollection(byType.values());
+    }
 }

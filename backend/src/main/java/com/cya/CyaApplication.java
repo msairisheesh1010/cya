@@ -1,5 +1,6 @@
 package com.cya;
 
+import com.cya.discovery.DiscoverCommand;
 import com.cya.polling.PollOnceCommand;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
@@ -44,8 +45,26 @@ public class CyaApplication {
                 int code = ctx.getBean(PollOnceCommand.class).run(args);
                 System.exit(SpringApplication.exit(ctx, () -> code));
             }
+            case "discover" -> {
+                app.setWebApplicationType(WebApplicationType.NONE);
+                springArgs.add("--cya.polling.enabled=false");
+                springArgs.add("--spring.main.banner-mode=off");
+                springArgs.add("--logging.level.root=WARN");
+                springArgs.add("--logging.level.com.cya.discovery=INFO");   // progress lines
+                springArgs.add("--logging.level.com.cya.polling.PollWorker=WARN"); // thousands of sync polls
+                var ctx = app.run(springArgs.toArray(String[]::new));
+                int code;
+                try {
+                    code = ctx.getBean(DiscoverCommand.class).run(args);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    code = 1;
+                }
+                final int exit = code;
+                System.exit(SpringApplication.exit(ctx, () -> exit));
+            }
             default -> {
-                System.err.println("Unknown command '" + command + "'. Use: run | poll-once [--dry-run]");
+                System.err.println("Unknown command '" + command + "'. Use: run | poll-once [--dry-run] | discover");
                 System.exit(2);
             }
         }

@@ -46,9 +46,16 @@ public class GreenhouseAdapter implements JobSourceAdapter {
     }
 
     @Override
+    public String apiHost() {
+        return "boards-api.greenhouse.io";
+    }
+
+    @Override
     public FetchResult fetch(CompanySource source, FetchContext ctx) {
         String token = requiredConfig(source.config(), "boardToken");
-        URI uri = URI.create(BASE + URLEncoder.encode(token, StandardCharsets.UTF_8) + "/jobs?content=true");
+        // Without content=true the board is ~10x smaller: titles, locations and offices only.
+        URI uri = URI.create(BASE + URLEncoder.encode(token, StandardCharsets.UTF_8)
+                + (ctx.withDescriptions() ? "/jobs?content=true" : "/jobs"));
         try {
             var res = ctx.http().get(uri, ctx.conditionalHeaders(source));
             var early = HttpResponses.nonSuccess(res);
@@ -72,6 +79,8 @@ public class GreenhouseAdapter implements JobSourceAdapter {
                 if (!offices.isEmpty()) extra.put(RawJob.Extra.LOCATION_FALLBACK, String.join("; ", offices));
                 var departments = texts(j.get("departments"), "name");
                 if (!departments.isEmpty()) extra.put(RawJob.Extra.DEPARTMENT, departments.getFirst());
+                String company = text(j, "company_name");
+                if (company != null) extra.put(RawJob.Extra.COMPANY_NAME, company);
 
                 // `content` is HTML that has been entity-escaped once more; unescape back to HTML.
                 String content = text(j, "content");

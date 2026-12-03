@@ -42,6 +42,8 @@ public record RawJob(String externalId, String title, String url, String locatio
         /** YEAR / MONTH / HOUR — only yearly figures are stored as salary_min/max for now. */
         public static final String SALARY_INTERVAL = "salaryInterval";
         public static final String DEPARTMENT = "department";
+        /** Company name as the ATS displays it (Greenhouse company_name); used to name discovered boards. */
+        public static final String COMPANY_NAME = "companyName";
 
         private Extra() {}
     }

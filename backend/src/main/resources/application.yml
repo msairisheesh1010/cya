@@ -52,13 +52,33 @@ cya:
     backoff-base: 1m
     backoff-max: 6h
     retier-cron: "0 15 4 * * *"   # daily TierManager run
+    tiering:
+      hot-open-us-jobs: 50       # open US jobs that make a board HOT
+      warm-open-us-jobs: 1       # ... at least WARM (0 US jobs -> COLD)
+      hot-new-per-week: 5        # new postings / 7 days that make a board HOT
+      warm-new-per-week: 1
+      frequency-min-age: 7d      # history needed before posting frequency counts
     degraded-after-errors: 3
     broken-after-permanent-errors: 3
     rate-limit:
       default-per-second: 2.0
       default-burst: 2
-      # Per-host overrides; a key starting with "." matches any subdomain.
-      hosts: {}
+      # Per-host overrides; a key starting with "." matches any subdomain. Brackets keep the dots in the key.
+      hosts:
+        "[index.commoncrawl.org]": { per-second: 0.5, burst: 1 }   # shared public service: be gentle
+
+  discovery:
+    index-base: https://index.commoncrawl.org
+    crawls: 4                    # newest N Common Crawl crawls to read
+    request-timeout: 90s         # index pages are slow (5-15s, sometimes much more)
+    max-page-attempts: 5
+    max-token-attempts: 3        # transient validation errors are retried on later runs
+    validation-concurrency: 6    # in-flight validations per ATS host; the host rate limit still applies
+    domains:
+      - { domain: boards.greenhouse.io,     type: GREENHOUSE }
+      - { domain: job-boards.greenhouse.io, type: GREENHOUSE }
+      - { domain: jobs.lever.co,            type: LEVER }
+      - { domain: jobs.ashbyhq.com,         type: ASHBY }
 
 logging:
   pattern:

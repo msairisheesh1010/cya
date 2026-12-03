@@ -29,6 +29,12 @@ public class HostRateLimiter {
     private final Sleeper sleeper;
     private final Map<String, TokenBucket> buckets = new ConcurrentHashMap<>();
 
+    /**
+     * Requests granted for one host since startup.
+     * @param perSecond requests / time between the first and last grant (0 with fewer than 2 requests)
+     */
+    public record HostStats(long requests, double perSecond, double limitPerSecond) {}
+
     @org.springframework.beans.factory.annotation.Autowired
     public HostRateLimiter(PollingProperties props) {
         this(props.rateLimit(), System::nanoTime, nanos -> Thread.sleep(nanos / 1_000_000, (int) (nanos % 1_000_000)));
@@ -48,7 +54,14 @@ public class HostRateLimiter {
         }).acquire();
     }
 
-    HostLimit limitFor(String host) {
+    /** Measured request rate per host since startup (CLAUDE.md Phase 7: requests/sec per host). */
+    public Map<String, HostStats> stats() {
+        var out = new java.util.TreeMap<String, HostStats>();
+        buckets.forEach((host, b) -> out.put(host, b.stats()));
+        return out;
+    }
+
+    public HostLimit limitFor(String host) {
         HostLimit exact = config.hosts().get(host);
         if (exact != null) return exact;
         for (var e : config.hosts().entrySet()) {
@@ -63,9 +76,14 @@ public class HostRateLimiter {
         private final ReentrantLock lock = new ReentrantLock(true); // fair: FIFO among waiting pollers
         private double tokens;
         private long last;
+        private final double perSecond;
+        private long granted;
+        private long firstGrant;
+        private long lastGrant;
 
         TokenBucket(double perSecond, int burst) {
             this.perNano = perSecond / 1e9;
+            this.perSecond = perSecond;
             this.capacity = burst;
             this.tokens = burst;
             this.last = clock.getAsLong();
@@ -81,10 +99,24 @@ public class HostRateLimiter {
                 last = now;
                 tokens -= 1;
                 waitNanos = tokens >= 0 ? 0 : (long) Math.ceil(-tokens / perNano);
+                // Grant time = now + wait: the moment this request is allowed to go out.
+                long grantAt = now + waitNanos;
+                if (granted++ == 0) firstGrant = grantAt;
+                lastGrant = Math.max(lastGrant, grantAt);
             } finally {
                 lock.unlock();
             }
             if (waitNanos > 0) sleeper.sleepNanos(waitNanos);
+        }
+
+        HostStats stats() {
+            lock.lock();
+            try {
+                double seconds = (lastGrant - firstGrant) / 1e9;
+                return new HostStats(granted, granted > 1 && seconds > 0 ? (granted - 1) / seconds : 0, perSecond);
+            } finally {
+                lock.unlock();
+            }
         }
     }
 }
