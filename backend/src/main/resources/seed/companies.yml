@@ -1,0 +1,2 @@
+# Seed companies (populated in Phase 1). Each entry: name, domain, careersUrl, sources[].
+companies: []

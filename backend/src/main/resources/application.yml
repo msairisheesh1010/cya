@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: cya
+  # Optional: lets `mvn spring-boot:run` from backend/ pick up the repo-root .env
+  # (exported environment variables still take precedence).
+  config:
+    import: optional:file:../.env[.properties]
+  threads:
+    virtual:
+      enabled: true          # all request handling + @Async/@Scheduled on virtual threads
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:cya}
+    username: ${POSTGRES_USER:cya}
+    password: ${POSTGRES_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate     # schema is owned by Flyway, never by Hibernate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+cya:
+  contact-email: ${CYA_CONTACT_EMAIL:you@example.com}
+  meili:
+    url: ${MEILI_URL:http://localhost:7700}
+    master-key: ${MEILI_MASTER_KEY:}
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{24} - %msg%n"
