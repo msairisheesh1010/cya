@@ -1,0 +1,123 @@
+package com.cya.pipeline;
+
+import com.cya.adapters.RawJob;
+import com.cya.registry.CompanySource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Runs fetched jobs through: normalize -> dedupe within the batch -> US filter -> store (dedupe vs DB,
+ * closed-job detection). Classification, indexing and events are added in Phase 2.
+ */
+@Component
+public class JobPipeline {
+
+    private static final Logger log = LoggerFactory.getLogger(JobPipeline.class);
+
+    /**
+     * A board that suddenly lists nothing is more likely broken than empty: don't close every job on it.
+     * Applies when it previously listed more than this many jobs.
+     */
+    static final int SUSPICIOUS_DROP_MIN_PREVIOUS = 5;
+
+    /**
+     * @param listed       jobs the source listed
+     * @param usJobs       of those, US jobs kept
+     * @param newJobs      newly detected postings (excludes baseline)
+     * @param baselineJobs jobs inserted on the source's first sync
+     * @param unchanged    true when the listing was identical to the previous successful poll
+     * @param droppedSamples a few non-US / unparseable locations, for tuning the parser
+     * @param newSamples   a few new (or, in dry runs, would-be-new) jobs
+     */
+    public record Result(int listed, int usJobs, int newJobs, int baselineJobs, int updated, int reopened,
+                         int closed, boolean unchanged, String snapshotHash, List<String> droppedSamples,
+                         List<NormalizedJob> newSamples, List<Long> newJobIds) {}
+
+    private final Normalizer normalizer;
+    private final JobStore store;
+
+    public JobPipeline(Normalizer normalizer, JobStore store) {
+        this.normalizer = normalizer;
+        this.store = store;
+    }
+
+    public Result process(CompanySource source, List<RawJob> rawJobs, boolean complete, boolean dryRun) {
+        // Normalize and dedupe within the batch (some boards list the same posting twice).
+        Map<String, NormalizedJob> byId = new LinkedHashMap<>();
+        for (RawJob raw : rawJobs) {
+            try {
+                NormalizedJob j = normalizer.normalize(raw);
+                if (j.title() == null || j.url() == null) continue;
+                byId.putIfAbsent(j.externalId(), j);
+            } catch (RuntimeException e) {
+                log.warn("normalize failed source={} externalId={} error={}", source.sourceKey(), raw.externalId(),
+                        e.toString());
+            }
+        }
+        var listedIds = new LinkedHashSet<>(byId.keySet());
+        var us = new ArrayList<NormalizedJob>();
+        var dropped = new ArrayList<String>();
+        for (NormalizedJob j : byId.values()) {
+            if (j.us()) us.add(j);
+            else if (dropped.size() < 8 && j.locationRaw() != null && !dropped.contains(j.locationRaw())) {
+                dropped.add(j.locationRaw());
+            }
+        }
+
+        String snapshot = snapshotHash(byId.values());
+        boolean unchanged = snapshot.equals(source.lastHash());
+        boolean baseline = source.neverSynced();
+        boolean suspiciousDrop = byId.isEmpty() && source.lastJobCount() != null
+                && source.lastJobCount() > SUSPICIOUS_DROP_MIN_PREVIOUS;
+        if (suspiciousDrop) {
+            log.warn("source listed 0 jobs (previously {}), skipping closed-job detection source={}",
+                    source.lastJobCount(), source.sourceKey());
+        }
+
+        if (dryRun) {
+            var existing = store.existing(source.id());
+            var wouldBeNew = us.stream().filter(j -> !existing.containsKey(j.externalId())).toList();
+            int n = baseline ? 0 : wouldBeNew.size();
+            return new Result(byId.size(), us.size(), n, baseline ? wouldBeNew.size() : 0, 0, 0, 0, unchanged,
+                    snapshot, dropped, newest(wouldBeNew), List.of());
+        }
+
+        var saved = store.save(source.companyId(), source.id(), us, listedIds, complete && !suspiciousDrop, baseline);
+        int inserted = saved.insertedIds().size();
+        var insertedIds = new java.util.HashSet<>(saved.insertedExternalIds());
+        List<NormalizedJob> newSamples = baseline ? List.of()
+                : newest(us.stream().filter(j -> insertedIds.contains(j.externalId())).toList());
+        return new Result(byId.size(), us.size(), baseline ? 0 : inserted, baseline ? inserted : 0,
+                saved.updated(), saved.reopened(), saved.closed(), unchanged, snapshot, dropped, newSamples,
+                baseline ? List.of() : saved.insertedIds());
+    }
+
+    private static List<NormalizedJob> newest(List<NormalizedJob> jobs) {
+        return jobs.stream()
+                .sorted(Comparator.comparing(NormalizedJob::postedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(3).toList();
+    }
+
+    /** Order-independent fingerprint of the listing; equal hashes mean nothing changed since last poll. */
+    static String snapshotHash(java.util.Collection<NormalizedJob> jobs) {
+        try {
+            var md = MessageDigest.getInstance("SHA-256");
+            jobs.stream().map(j -> j.externalId() + ":" + j.contentHash()).sorted()
+                    .forEach(s -> md.update((s + "\n").getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(md.digest());
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

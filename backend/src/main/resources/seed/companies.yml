@@ -1,2 +1,72 @@
-# Seed companies (populated in Phase 1). Each entry: name, domain, careersUrl, sources[].
-companies: []
+# Seed registry: US tech companies whose career sites run on Greenhouse, Lever or Ashby.
+# Every board below was verified to return live jobs (including US roles) on 2026-12-03.
+# Loaded idempotently at startup by SeedLoader (keyed by domain / source key); runtime state is kept.
+# tier: initial poll tier (HOT 5m / WARM 30m / COLD 6h); TierManager re-tiers after a week of data.
+companies:
+  # ---------------- Greenhouse: boards-api.greenhouse.io/v1/boards/{boardToken}/jobs
+  - { name: Stripe,     domain: stripe.com,      careersUrl: "https://boards.greenhouse.io/stripe",     hqState: CA, tier: HOT,
+      sources: [ { type: GREENHOUSE, config: { boardToken: stripe } } ] }
+  - { name: Airbnb,     domain: airbnb.com,      careersUrl: "https://boards.greenhouse.io/airbnb",     hqState: CA,
+      sources: [ { type: GREENHOUSE, config: { boardToken: airbnb } } ] }
+  - { name: Databricks, domain: databricks.com,  careersUrl: "https://boards.greenhouse.io/databricks", hqState: CA, tier: HOT,
+      sources: [ { type: GREENHOUSE, config: { boardToken: databricks } } ] }
+  - { name: Figma,      domain: figma.com,       careersUrl: "https://boards.greenhouse.io/figma",      hqState: CA,
+      sources: [ { type: GREENHOUSE, config: { boardToken: figma } } ] }
+  - { name: Robinhood,  domain: robinhood.com,   careersUrl: "https://boards.greenhouse.io/robinhood",  hqState: CA,
+      sources: [ { type: GREENHOUSE, config: { boardToken: robinhood } } ] }
+  - { name: Coinbase,   domain: coinbase.com,    careersUrl: "https://boards.greenhouse.io/coinbase",
+      sources: [ { type: GREENHOUSE, config: { boardToken: coinbase } } ] }
+  - { name: Reddit,     domain: redditinc.com,   careersUrl: "https://boards.greenhouse.io/reddit",     hqState: CA,
+      sources: [ { type: GREENHOUSE, config: { boardToken: reddit } } ] }
+  - { name: Datadog,    domain: datadoghq.com,   careersUrl: "https://boards.greenhouse.io/datadog",    hqState: NY,
+      sources: [ { type: GREENHOUSE, config: { boardToken: datadog } } ] }
+  - { name: Roblox,     domain: roblox.com,      careersUrl: "https://boards.greenhouse.io/roblox",     hqState: CA,
+      sources: [ { type: GREENHOUSE, config: { boardToken: roblox } } ] }
+  - { name: Samsara,    domain: samsara.com,     careersUrl: "https://boards.greenhouse.io/samsara",    hqState: CA,
+      sources: [ { type: GREENHOUSE, config: { boardToken: samsara } } ] }
+  - { name: Anthropic,  domain: anthropic.com,   careersUrl: "https://boards.greenhouse.io/anthropic",  hqState: CA, tier: HOT,
+      sources: [ { type: GREENHOUSE, config: { boardToken: anthropic } } ] }
+
+  # ---------------- Lever: api.lever.co/v0/postings/{site}?mode=json
+  - { name: Palantir,    domain: palantir.com,    careersUrl: "https://jobs.lever.co/palantir",    hqState: CO, tier: HOT,
+      sources: [ { type: LEVER, config: { site: palantir } } ] }
+  - { name: Zoox,        domain: zoox.com,        careersUrl: "https://jobs.lever.co/zoox",        hqState: CA,
+      sources: [ { type: LEVER, config: { site: zoox } } ] }
+  - { name: Veeva Systems, domain: veeva.com,     careersUrl: "https://jobs.lever.co/veeva",       hqState: CA,
+      sources: [ { type: LEVER, config: { site: veeva } } ] }
+  - { name: JumpCloud,   domain: jumpcloud.com,   careersUrl: "https://jobs.lever.co/jumpcloud",   hqState: CO,
+      sources: [ { type: LEVER, config: { site: jumpcloud } } ] }
+  - { name: Aledade,     domain: aledade.com,     careersUrl: "https://jobs.lever.co/aledade",     hqState: MD,
+      sources: [ { type: LEVER, config: { site: aledade } } ] }
+  - { name: Wealthfront, domain: wealthfront.com, careersUrl: "https://jobs.lever.co/wealthfront", hqState: CA,
+      sources: [ { type: LEVER, config: { site: wealthfront } } ] }
+  - { name: Rover,       domain: rover.com,       careersUrl: "https://jobs.lever.co/rover",       hqState: WA,
+      sources: [ { type: LEVER, config: { site: rover } } ] }
+  - { name: Ro,          domain: ro.co,           careersUrl: "https://jobs.lever.co/ro",          hqState: NY,
+      sources: [ { type: LEVER, config: { site: ro } } ] }
+  - { name: Greenlight,  domain: greenlight.com,  careersUrl: "https://jobs.lever.co/greenlight",  hqState: GA,
+      sources: [ { type: LEVER, config: { site: greenlight } } ] }
+  - { name: Outreach,    domain: outreach.io,     careersUrl: "https://jobs.lever.co/outreach",    hqState: WA,
+      sources: [ { type: LEVER, config: { site: outreach } } ] }
+
+  # ---------------- Ashby: api.ashbyhq.com/posting-api/job-board/{boardName}
+  - { name: OpenAI,     domain: openai.com,     careersUrl: "https://jobs.ashbyhq.com/openai",     hqState: CA, tier: HOT,
+      sources: [ { type: ASHBY, config: { boardName: openai } } ] }
+  - { name: Ramp,       domain: ramp.com,       careersUrl: "https://jobs.ashbyhq.com/ramp",       hqState: NY,
+      sources: [ { type: ASHBY, config: { boardName: ramp } } ] }
+  - { name: Notion,     domain: notion.so,      careersUrl: "https://jobs.ashbyhq.com/notion",     hqState: CA,
+      sources: [ { type: ASHBY, config: { boardName: notion } } ] }
+  - { name: Snowflake,  domain: snowflake.com,  careersUrl: "https://jobs.ashbyhq.com/snowflake",  hqState: MT,
+      sources: [ { type: ASHBY, config: { boardName: snowflake } } ] }
+  - { name: Perplexity, domain: perplexity.ai,  careersUrl: "https://jobs.ashbyhq.com/perplexity", hqState: CA,
+      sources: [ { type: ASHBY, config: { boardName: perplexity } } ] }
+  - { name: Replit,     domain: replit.com,     careersUrl: "https://jobs.ashbyhq.com/replit",     hqState: CA,
+      sources: [ { type: ASHBY, config: { boardName: replit } } ] }
+  - { name: Plaid,      domain: plaid.com,      careersUrl: "https://jobs.ashbyhq.com/plaid",      hqState: CA,
+      sources: [ { type: ASHBY, config: { boardName: plaid } } ] }
+  - { name: Harvey,     domain: harvey.ai,      careersUrl: "https://jobs.ashbyhq.com/harvey",     hqState: CA,
+      sources: [ { type: ASHBY, config: { boardName: harvey } } ] }
+  - { name: Hex,        domain: hex.tech,       careersUrl: "https://jobs.ashbyhq.com/hex",        hqState: CA,
+      sources: [ { type: ASHBY, config: { boardName: hex } } ] }
+  - { name: Supabase,   domain: supabase.com,   careersUrl: "https://jobs.ashbyhq.com/supabase",
+      sources: [ { type: ASHBY, config: { boardName: supabase } } ] }

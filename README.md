@@ -26,8 +26,8 @@ docker compose ps                 # both should show (healthy)
 
 # 2. Backend (Spring Boot, Java 21, virtual threads) — http://localhost:8080
 cd backend
-./mvnw spring-boot:run            # reads ../.env automatically
-# Different port: SERVER_PORT=8081 ./mvnw spring-boot:run
+./cya run                         # API + continuous polling; reads ../.env automatically
+# Different port: SERVER_PORT=8081 ./cya run
 
 # 3. Web (Vite + React + TS + Tailwind + shadcn/ui) — http://localhost:5173
 cd web
@@ -36,8 +36,29 @@ npm run dev                       # proxies /api to http://localhost:8080
 # Backend on another port: VITE_API_TARGET=http://localhost:8081 npm run dev
 ```
 
-If your shell's default JDK isn't 21, point the wrapper at one:
-`JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw spring-boot:run`
+`backend/cya` rebuilds the jar (incremental, tests skipped) and picks JDK 21 via `/usr/libexec/java_home`
+if `JAVA_HOME` isn't set. Plain `./mvnw spring-boot:run` also works (API only, polling off).
+
+## Polling commands
+```bash
+cd backend
+./cya poll-once --dry-run     # fetch + parse every source, print counts and samples, write nothing
+./cya poll-once               # poll every source once and store results, then exit
+./cya poll-once --company=stripe --type=GREENHOUSE   # filter (company/key substring, source type)
+./cya run                     # API server + scheduler (polls due sources every 5s tick)
+./cya                         # API server only (polls if CYA_POLLING_ENABLED=true)
+```
+The first successful poll of a source stores its jobs as **baseline** (they existed before we watched,
+so they are not "new"). Later polls send `If-None-Match`; unchanged boards answer `304` and cost almost
+nothing. Sources live in `backend/src/main/resources/seed/companies.yml`, upserted at every startup.
+
+Useful queries:
+```bash
+docker compose exec postgres psql -U cya -d cya -c \
+  "select outcome, count(*), sum(new_jobs) from poll_runs group by outcome"
+docker compose exec postgres psql -U cya -d cya -c \
+  "select source_key, poll_tier, status, last_job_count, consecutive_errors, next_poll_at from company_sources"
+```
 
 ## Check it works
 ```bash
@@ -50,7 +71,7 @@ curl localhost:8080/api/health
 | What | Command |
 |---|---|
 | Backend tests | `cd backend && ./mvnw test` |
-| Backend jar | `cd backend && ./mvnw package` → `target/cya-backend-*.jar` |
+| Backend jar | `cd backend && ./mvnw package` → `target/cya-backend.jar` |
 | Web production build | `cd web && npm run build` |
 | Web lint | `cd web && npm run lint` |
 | Add a shadcn/ui component | `cd web && npx shadcn@latest add <name>` |
@@ -65,6 +86,11 @@ curl localhost:8080/api/health
 | `MEILI_MASTER_KEY` (16+ bytes), `MEILI_URL`, `MEILI_PORT` | Meilisearch |
 | `SERVER_PORT` | Backend HTTP port (default 8080) |
 | `CYA_CONTACT_EMAIL` | Contact address sent in the crawler User-Agent |
+| `CYA_POLLING_ENABLED` | Continuous polling for a plain `./cya` start (default `false`) |
+
+Polling knobs (tiers, jitter, backoff, per-host rate limits, concurrency) are under `cya.polling` in
+`backend/src/main/resources/application.yml`; override any of them with env vars, e.g.
+`CYA_POLLING_RATE_LIMIT_DEFAULT_PER_SECOND=1`.
 
 ## Layout
 ```

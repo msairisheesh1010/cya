@@ -1,21 +1,19 @@
 spring:
   application:
     name: cya
-  # Optional: lets `mvn spring-boot:run` from backend/ pick up the repo-root .env
+  # Optional: lets the backend pick up the repo-root .env when started from backend/
   # (exported environment variables still take precedence).
   config:
     import: optional:file:../.env[.properties]
   threads:
     virtual:
-      enabled: true          # all request handling + @Async/@Scheduled on virtual threads
+      enabled: true          # request handling + @Scheduled run on virtual threads
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:cya}
     username: ${POSTGRES_USER:cya}
     password: ${POSTGRES_PASSWORD:}
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate     # schema is owned by Flyway, never by Hibernate
+    hikari:
+      maximum-pool-size: 20
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -34,6 +32,33 @@ cya:
   meili:
     url: ${MEILI_URL:http://localhost:7700}
     master-key: ${MEILI_MASTER_KEY:}
+  seed:
+    enabled: true
+    location: classpath:seed/companies.yml
+  http:
+    connect-timeout: 5s
+    request-timeout: 15s
+  polling:
+    # Continuous polling. `./cya run` forces it on, `./cya poll-once` forces it off.
+    enabled: ${CYA_POLLING_ENABLED:false}
+    tick-interval: 5s
+    max-concurrent: 64
+    lease: 10m
+    tiers:
+      hot: 5m
+      warm: 30m
+      cold: 6h
+    jitter: 0.2
+    backoff-base: 1m
+    backoff-max: 6h
+    retier-cron: "0 15 4 * * *"   # daily TierManager run
+    degraded-after-errors: 3
+    broken-after-permanent-errors: 3
+    rate-limit:
+      default-per-second: 2.0
+      default-burst: 2
+      # Per-host overrides; a key starting with "." matches any subdomain.
+      hosts: {}
 
 logging:
   pattern:

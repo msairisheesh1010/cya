@@ -22,6 +22,7 @@
         <meilisearch.version>0.22.1</meilisearch.version>
         <playwright.version>1.65.2</playwright.version>
         <okhttp.version>5.3.2</okhttp.version>
+        <jsoup.version>1.24.1</jsoup.version>
     </properties>
 
     <dependencies>
@@ -42,7 +43,7 @@
         <!-- Persistence: PostgreSQL + Flyway -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-jpa</artifactId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
@@ -79,6 +80,13 @@
             <version>${playwright.version}</version>
         </dependency>
 
+        <!-- HTML -> text for job descriptions -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>${jsoup.version}</version>
+        </dependency>
+
         <!-- YAML seed/rules files -->
         <dependency>
             <groupId>com.fasterxml.jackson.dataformat</groupId>
@@ -109,6 +117,7 @@
     </dependencies>
 
     <build>
+        <finalName>cya-backend</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
