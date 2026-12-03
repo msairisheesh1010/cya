@@ -127,7 +127,8 @@ public class DiscoveryReport {
         projectedLoad().forEach((host, rps) -> {
             double limit = rateLimiter.limitFor(host).perSecond();
             out.printf("    %-28s need=%.2f/s  limit=%.2f/s  utilization=%.0f%%%s%n", host, rps, limit,
-                    100 * rps / limit, rps > limit ? "  <-- OVER LIMIT: polls will lag behind schedule" : "");
+                    100 * rps / limit, rps > limit ? "  <-- OVER LIMIT: polls will lag behind schedule"
+                            : rps > 0.8 * limit ? "  <-- above 80%: little headroom for retries and bursts" : "");
         });
         out.println("==========================================================");
     }

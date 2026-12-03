@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component;
  *   <li><b>frequency</b> — new (non-baseline) jobs in the last 7 days: >= hotNewPerWeek -> HOT,
  *       >= warmNewPerWeek -> WARM (CLAUDE.md §7). Only counted once a source has a week of history.</li>
  * </ul>
+ * A board with 0 open US jobs is always COLD, whatever its frequency: there is nothing for us to watch
+ * closely, and those polls would spend rate-limit budget that active boards need.
  * Runs for one source after its first sync (PollWorker, discover) and daily for all sources. When a tier
  * changes, next_poll_at is pulled in so a promotion takes effect now, not after the old, longer interval.
  * The daily @Scheduled run only fires in continuous mode (SchedulingConfig).
@@ -61,11 +63,11 @@ public class TierManager {
                               AND (CAST(:sourceId AS BIGINT) IS NULL OR s.id = :sourceId)
                             GROUP BY s.id, s.created_at
                         ), ranked AS (
-                            SELECT id, GREATEST(
+                            SELECT id, CASE WHEN open_us = 0 THEN 0 ELSE GREATEST(
                                 CASE WHEN open_us >= :hotOpen THEN 2 WHEN open_us >= :warmOpen THEN 1 ELSE 0 END,
                                 CASE WHEN NOT has_history THEN 0
                                      WHEN new_week >= :hotNew THEN 2 WHEN new_week >= :warmNew THEN 1 ELSE 0 END
-                            ) AS rank
+                            ) END AS rank
                             FROM stats
                         ), target AS (
                             SELECT id,

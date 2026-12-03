@@ -68,6 +68,7 @@ cd backend
 ./cya discover --crawls=2     # how many recent Common Crawl indexes to read (default 4)
 ./cya discover --skip-crawl   # don't read the index again; only validate/register/sync what is known
 ./cya discover --no-sync      # register valid boards but leave their first (baseline) poll to the scheduler
+./cya discover --retier       # re-apply the tier rule to all synced sources, then report (no network)
 ./cya discover --report       # print the report only
 ```
 Steps:
@@ -117,7 +118,7 @@ Polling knobs (tiers, jitter, backoff, per-host rate limits, concurrency) are un
 | Setting | Default | Purpose |
 |---|---|---|
 | `cya.polling.rate-limit.hosts."[index.commoncrawl.org]"` | 0.5 req/s, burst 1 | Be gentle with the shared CDX server |
-| `cya.polling.tiering.hot-open-us-jobs` / `warm-open-us-jobs` | 50 / 1 | Open US jobs needed for HOT / WARM |
+| `cya.polling.tiering.hot-open-us-jobs` / `warm-open-us-jobs` | 150 / 10 | Open US jobs needed for HOT / WARM. A board with 0 open US jobs is always COLD |
 | `cya.polling.tiering.hot-new-per-week` / `warm-new-per-week` | 5 / 1 | New jobs per week needed for HOT / WARM |
 | `cya.polling.tiering.frequency-min-age` | 7d | A source must be this old before its posting frequency counts |
 | `cya.discovery.crawls` | 4 | Recent Common Crawl indexes to read |
@@ -126,6 +127,9 @@ Polling knobs (tiers, jitter, backoff, per-host rate limits, concurrency) are un
 | `cya.discovery.validation-concurrency` | 6 | Concurrent validations per ATS (the host rate limit still applies) |
 
 Re-tiering runs once right after a source's first sync, and daily at 04:15 (`cya.polling.retier-cron`).
+The thresholds are sized so the steady-state polling load stays under 80% of every host's rate limit.
+The discover report's "projected steady state" section marks any host above 80%. If you change the
+thresholds, run `./cya discover --retier` to check.
 
 ## Layout
 ```

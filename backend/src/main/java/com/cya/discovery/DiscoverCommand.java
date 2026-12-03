@@ -8,13 +8,14 @@ import java.io.PrintStream;
 import java.time.Duration;
 
 /**
- * {@code discover [--limit=N] [--crawls=N] [--no-sync] [--skip-crawl] [--report]}
+ * {@code discover [--limit=N] [--crawls=N] [--no-sync] [--skip-crawl] [--retier] [--report]}
  * <ul>
  *   <li>--limit=N    validate at most N boards this run (round-robin across ATSs); crawling stops once N
  *                    tokens are queued. Without it everything pending is processed.</li>
  *   <li>--crawls=N   read the newest N Common Crawl crawls (default cya.discovery.crawls)</li>
  *   <li>--no-sync    register valid boards but skip their first (baseline) poll</li>
  *   <li>--skip-crawl only validate / register / sync what earlier runs found</li>
+ *   <li>--retier     re-apply the tier rule to every synced source, print the report and exit (no network)</li>
  *   <li>--report     print the report and exit</li>
  * </ul>
  * Safe to stop at any time and re-run: all progress is in the database.
@@ -39,13 +40,19 @@ public class DiscoverCommand {
     public int run(String[] args) throws Exception {
         Integer limit = null;
         int crawls = props.crawls();
-        boolean sync = true, crawl = true, reportOnly = false;
+        boolean sync = true, crawl = true, reportOnly = false, retierOnly = false;
         for (String a : args) {
             if (a.startsWith("--limit=")) limit = Integer.parseInt(a.substring(8));
             else if (a.startsWith("--crawls=")) crawls = Integer.parseInt(a.substring(9));
             else if (a.equals("--no-sync")) sync = false;
             else if (a.equals("--skip-crawl")) crawl = false;
             else if (a.equals("--report")) reportOnly = true;
+            else if (a.equals("--retier")) retierOnly = true;
+        }
+        if (retierOnly) {
+            out.printf("retier: %d sources changed tier%n", tiers.retier(null));
+            report.print(out);
+            return 0;
         }
         if (reportOnly) {
             report.print(out);

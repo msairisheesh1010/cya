@@ -113,25 +113,33 @@ class DiscoveryIntegrationTest {
 
     @Test
     void tierRulePromotesBySizeAndFrequencyAndPullsNextPollIn() {
+        // Thresholds from application.yml: HOT >= 150 open US jobs, WARM >= 10; frequency HOT >= 5 new/week.
         long company = jdbc.sql("INSERT INTO companies (name) VALUES ('X') RETURNING id").query(Long.class).single();
         long big = source(company, "big", "COLD", true);
-        long small = source(company, "small", "COLD", true);
+        long mid = source(company, "mid", "COLD", true);
+        long tiny = source(company, "tiny", "WARM", true);
         long none = source(company, "none", "WARM", true);
         long busyOld = source(company, "busy", "COLD", true);
+        long busyEmpty = source(company, "busyempty", "HOT", true);
         long unsynced = source(company, "unsynced", "COLD", false);
-        jdbc.sql("UPDATE company_sources SET created_at = now() - interval '30 days' WHERE id = ?").param(busyOld).update();
+        jdbc.sql("UPDATE company_sources SET created_at = now() - interval '30 days' WHERE id IN (?, ?)")
+                .params(busyOld, busyEmpty).update();
         jdbc.sql("UPDATE company_sources SET next_poll_at = now() + interval '6 hours'").update();
 
-        jobs(company, big, 60, true);         // 60 open US jobs, all baseline  -> HOT by size
-        jobs(company, small, 2, true);        // 2 open US jobs                 -> WARM
-        jobs(company, busyOld, 6, false);     // 6 new this week, old source    -> HOT by frequency
-        jobs(company, unsynced, 99, true);    // never synced                   -> untouched
+        jobs(company, big, 160, true, false);      // 160 open US jobs, all baseline -> HOT by size
+        jobs(company, mid, 12, true, false);       // 12 open US jobs                -> WARM
+        jobs(company, tiny, 3, true, false);       // 3 open US jobs: below WARM     -> COLD
+        jobs(company, busyOld, 6, false, false);   // 6 new this week, old source    -> HOT by frequency
+        jobs(company, busyEmpty, 8, false, true);  // 8 new this week, all closed    -> COLD (0 open)
+        jobs(company, unsynced, 999, true, false); // never synced                   -> untouched
 
-        assertThat(tiers.retier(null)).isEqualTo(4);
+        assertThat(tiers.retier(null)).isEqualTo(6);
         assertThat(tier(big)).isEqualTo("HOT");
-        assertThat(tier(small)).isEqualTo("WARM");
+        assertThat(tier(mid)).isEqualTo("WARM");
+        assertThat(tier(tiny)).isEqualTo("COLD");
         assertThat(tier(none)).isEqualTo("COLD");
         assertThat(tier(busyOld)).isEqualTo("HOT");
+        assertThat(tier(busyEmpty)).isEqualTo("COLD");
         assertThat(tier(unsynced)).isEqualTo("COLD");
 
         // Promotion takes effect now: next poll within the new HOT interval (5 min), not the old 6 h.
@@ -146,9 +154,9 @@ class DiscoveryIntegrationTest {
     void newJobsOnAYoungSourceDoNotCountYet() {
         long company = jdbc.sql("INSERT INTO companies (name) VALUES ('Y') RETURNING id").query(Long.class).single();
         long young = source(company, "young", "COLD", true);
-        jobs(company, young, 1, false);
+        jobs(company, young, 10, false, false);      // 10 new jobs would be HOT by frequency...
         tiers.retierSource(young);
-        assertThat(tier(young)).isEqualTo("WARM");   // by size (1 open US job), not by frequency
+        assertThat(tier(young)).isEqualTo("WARM");   // ...but a young source is tiered by size only
     }
 
     private long source(long company, String token, String tier, boolean synced) {
@@ -158,13 +166,14 @@ class DiscoveryIntegrationTest {
                         """).params(company, "greenhouse:" + token, tier, synced).query(Long.class).single();
     }
 
-    private void jobs(long company, long source, int n, boolean baseline) {
+    private void jobs(long company, long source, int n, boolean baseline, boolean closed) {
         jdbc.sql("""
                         INSERT INTO jobs (company_id, source_id, external_id, url, url_hash, title, content_hash,
-                                          location_confidence, baseline)
-                        SELECT ?, ?, 'j' || g, 'https://x/' || g, 'h', 'Engineer', 'c', 'US_EXPLICIT', ?
+                                          location_confidence, baseline, closed_at)
+                        SELECT ?, ?, 'j' || g, 'https://x/' || g, 'h', 'Engineer', 'c', 'US_EXPLICIT', ?,
+                               CASE WHEN ? THEN now() END
                         FROM generate_series(1, ?) g
-                        """).params(company, source, baseline, n).update();
+                        """).params(company, source, baseline, closed, n).update();
     }
 
     private String tier(long id) {

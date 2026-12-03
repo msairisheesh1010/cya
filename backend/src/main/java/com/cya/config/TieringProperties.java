@@ -17,8 +17,8 @@ import java.time.Duration;
 public record TieringProperties(int hotOpenUsJobs, int warmOpenUsJobs, int hotNewPerWeek, int warmNewPerWeek,
                                 Duration frequencyMinAge) {
     public TieringProperties {
-        if (hotOpenUsJobs <= 0) hotOpenUsJobs = 50;
-        if (warmOpenUsJobs <= 0) warmOpenUsJobs = 1;
+        if (hotOpenUsJobs <= 0) hotOpenUsJobs = 150;
+        if (warmOpenUsJobs <= 0) warmOpenUsJobs = 10;
         if (hotNewPerWeek <= 0) hotNewPerWeek = 5;
         if (warmNewPerWeek <= 0) warmNewPerWeek = 1;
         if (frequencyMinAge == null) frequencyMinAge = Duration.ofDays(7);

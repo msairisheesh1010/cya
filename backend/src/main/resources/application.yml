@@ -53,8 +53,9 @@ cya:
     backoff-max: 6h
     retier-cron: "0 15 4 * * *"   # daily TierManager run
     tiering:
-      hot-open-us-jobs: 50       # open US jobs that make a board HOT
-      warm-open-us-jobs: 1       # ... at least WARM (0 US jobs -> COLD)
+      # Sized so steady-state polling stays under 80% of every host's rate limit (see discover report).
+      hot-open-us-jobs: 150      # open US jobs that make a board HOT
+      warm-open-us-jobs: 10      # ... at least WARM (0 open US jobs is always COLD)
       hot-new-per-week: 5        # new postings / 7 days that make a board HOT
       warm-new-per-week: 1
       frequency-min-age: 7d      # history needed before posting frequency counts
