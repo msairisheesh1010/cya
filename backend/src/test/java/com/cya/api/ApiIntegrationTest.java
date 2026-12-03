@@ -30,6 +30,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
@@ -118,7 +119,7 @@ class ApiIntegrationTest {
                 "CONTRACT", "NOT_MENTIONED", "US_EXPLICIT", "{Kubernetes,Terraform}", 60, "HOUR", false,
                 "4 hours", null);
         oldBaseline = job("Staff Software Engineer", true, "Software Engineering", "General", "STAFF_PLUS", "UNKNOWN",
-                "UNKNOWN", "NOT_MENTIONED", "US_EXPLICIT", "{Go}", 250_000, "YEAR", true, "20 days", null);
+                "UNKNOWN", "NOT_MENTIONED", "US_EXPLICIT", "{Go}", 250_000, "YEAR", true, "20 days", null, "3 days");
         closedJob = job("Closed SRE", true, "Cloud/DevOps/SRE", "SRE", "SENIOR", "REMOTE", "FULL_TIME",
                 "NOT_MENTIONED", "US_EXPLICIT", "{}", null, null, false, "5 hours", "1 hour");
         nonIt = job("Registered Nurse", false, null, null, null, "ONSITE", "FULL_TIME", "NOT_MENTIONED",
@@ -129,18 +130,25 @@ class ApiIntegrationTest {
     long job(String title, boolean it, String category, String sub, String level, String workMode, String employment,
              String sponsorship, String confidence, String tags, Integer salary, String period, boolean baseline,
              String age, String closedAgo) {
+        return job(title, it, category, sub, level, workMode, employment, sponsorship, confidence, tags, salary, period,
+                baseline, age, closedAgo, null);
+    }
+
+    long job(String title, boolean it, String category, String sub, String level, String workMode, String employment,
+             String sponsorship, String confidence, String tags, Integer salary, String period, boolean baseline,
+             String age, String closedAgo, String postedAgo) {
         return jdbc.sql("""
                         INSERT INTO jobs (company_id, source_id, external_id, url, url_hash, title, description_text,
                             location_raw, city, state, country, work_mode, location_confidence, is_it, category,
                             subcategory, level, employment_type, sponsorship, tech_tags, salary_min, salary_max,
                             salary_currency, salary_period, salary_min_annual, salary_max_annual, baseline,
-                            first_seen_at, closed_at, content_hash, classifier_version, index_dirty_at)
+                            first_seen_at, closed_at, posted_at, content_hash, classifier_version, index_dirty_at)
                         VALUES (:c, :s, :ext, 'https://acme.test/' || :ext, 'h', :title, 'About the role: ' || :title,
                             'Austin, TX', 'Austin', 'TX', 'US', :wm, :conf, :it, :cat, :sub, :level, :emp, :sp,
                             CAST(:tags AS TEXT[]), CAST(:sal AS NUMERIC), CAST(:sal AS NUMERIC),
                             CASE WHEN CAST(:sal AS NUMERIC) IS NULL THEN NULL ELSE 'USD' END,
                             :period, CAST(:annual AS NUMERIC), CAST(:annual AS NUMERIC), :baseline, now() - CAST(:age AS INTERVAL),
-                            now() - CAST(:closed AS INTERVAL), 'x', 1, now())
+                            now() - CAST(:closed AS INTERVAL), now() - CAST(:posted AS INTERVAL), 'x', 1, now())
                         RETURNING id
                         """)
                 .param("c", company).param("s", source).param("ext", title.replace(' ', '-'))
@@ -148,7 +156,7 @@ class ApiIntegrationTest {
                 .param("cat", category).param("sub", sub).param("level", level).param("emp", employment)
                 .param("sp", sponsorship).param("tags", tags).param("sal", salary).param("period", period)
                 .param("annual", salary == null ? null : "HOUR".equals(period) ? salary * 2080 : salary)
-                .param("baseline", baseline).param("age", age).param("closed", closedAgo)
+                .param("baseline", baseline).param("age", age).param("closed", closedAgo).param("posted", postedAgo)
                 .query(Long.class).single();
     }
 
@@ -202,11 +210,83 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void sinceExcludesBaselineAndOlderJobs() throws Exception {
+    void sinceUsesFreshAtSoRecentlyPostedBaselineJobsCount() throws Exception {
+        // the baseline job was first seen 20 days ago but posted 3 days ago: inside 7d
         mvc.perform(get("/api/jobs").param("since", "7d"))
-                .andExpect(jsonPath("$.totalHits", is(4)));   // the 20-day-old baseline job is out
+                .andExpect(jsonPath("$.totalHits", is(5)));
+        mvc.perform(get("/api/jobs").param("since", "24h"))
+                .andExpect(jsonPath("$.totalHits", is(4)));
         mvc.perform(get("/api/jobs").param("since", "1h").param("sort", "newest"))
                 .andExpect(jsonPath("$.hits[*].title", containsInAnyOrder("Senior Backend Engineer")));
+    }
+
+    @Test
+    void freshOnlyHidesBaselineJobs() throws Exception {
+        mvc.perform(get("/api/jobs").param("fresh", "true"))
+                .andExpect(jsonPath("$.totalHits", is(4)))
+                .andExpect(jsonPath("$.hits[*].isBaseline", everyItem(is(false))));
+    }
+
+    @Test
+    void cardsCarryFreshnessFields() throws Exception {
+        String body = mvc.perform(get("/api/jobs").param("sort", "newest")).andReturn().getResponse()
+                .getContentAsString();
+        var hits = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).path("hits");
+        var detected = hits.get(0);   // found after baseline: fresh = detected
+        assertThat(detected.path("isBaseline").asBoolean()).isFalse();
+        assertThat(detected.path("freshAt").asText()).isEqualTo(detected.path("firstSeenAt").asText());
+        var baseline = hits.get(4);   // baseline: fresh = posted date, not first seen
+        assertThat(baseline.path("title").asText()).isEqualTo("Staff Software Engineer");
+        assertThat(baseline.path("isBaseline").asBoolean()).isTrue();
+        assertThat(baseline.path("freshAt").asText()).isEqualTo(baseline.path("postedAt").asText());
+        assertThat(baseline.path("freshAt").asText()).isNotEqualTo(baseline.path("firstSeenAt").asText());
+    }
+
+    @Test
+    void freshAtIsPostedDateForBaselineFallingBackToFirstSeen() {
+        var doc = meili.get("/indexes/jobs/documents/" + oldBaseline);
+        var seen = jdbc.sql("SELECT floor(extract(epoch FROM first_seen_at))::bigint, floor(extract(epoch FROM posted_at))::bigint "
+                + "FROM jobs WHERE id = ?").param(oldBaseline).query((rs, n) -> new long[]{rs.getLong(1), rs.getLong(2)})
+                .single();
+        assertThat(doc.path("freshAt").asLong()).isEqualTo(seen[1]);   // posted date
+        assertThat(doc.path("isBaseline").asBoolean()).isTrue();
+
+        jdbc.sql("UPDATE jobs SET posted_at = NULL, index_dirty_at = now() WHERE id = ?").param(oldBaseline).update();
+        sync.flush();
+        assertThat(meili.get("/indexes/jobs/documents/" + oldBaseline).path("freshAt").asLong()).isEqualTo(seen[0]);
+
+        // a job detected after baseline: freshAt = first seen, whatever the company says it posted
+        jdbc.sql("UPDATE jobs SET posted_at = now() - interval '90 days', index_dirty_at = now() WHERE id = ?")
+                .param(frontendMid).update();
+        sync.flush();
+        var mid = meili.get("/indexes/jobs/documents/" + frontendMid);
+        assertThat(mid.path("freshAt").asLong()).isEqualTo(mid.path("firstSeenAt").asLong());
+    }
+
+    @Test
+    void facetSearchForCompanyAndState() throws Exception {
+        long other = jdbc.sql("INSERT INTO companies (name, domain) VALUES ('Acorn Labs', 'acorn.test') RETURNING id")
+                .query(Long.class).single();
+        jdbc.sql("""
+                        INSERT INTO jobs (company_id, source_id, external_id, url, url_hash, title, state, is_it,
+                                          category, level, content_hash, location_confidence, index_dirty_at)
+                        VALUES (?, ?, 'acorn-1', 'https://acorn.test/1', 'h', 'Backend Engineer', 'CA', true,
+                                'Software Engineering', 'MID', 'x', 'US_EXPLICIT', now())
+                        """).params(other, source).update();
+        sync.flush();
+        mvc.perform(get("/api/jobs/facets/company").param("facetQuery", "ac"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].value", is("Acme")))
+                .andExpect(jsonPath("$[0].count", is(5)))
+                .andExpect(jsonPath("$[1].value", is("Acorn Labs")))
+                .andExpect(jsonPath("$[1].count", is(1)));
+        // counted under the current filters, except the company filter itself
+        mvc.perform(get("/api/jobs/facets/company").param("facetQuery", "ac").param("level", "MID")
+                        .param("company", "Acme"))
+                .andExpect(jsonPath("$[*].value", containsInAnyOrder("Acme", "Acorn Labs")));
+        mvc.perform(get("/api/jobs/facets/state").param("facetQuery", "c"))
+                .andExpect(jsonPath("$[0].value", is("CA")));
+        mvc.perform(get("/api/jobs/facets/category")).andExpect(status().isBadRequest());
     }
 
     @Test

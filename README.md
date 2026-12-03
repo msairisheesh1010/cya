@@ -122,6 +122,7 @@ The report lists 30 random titles per category and 30 random non-IT titles, for 
 | Endpoint | What |
 |---|---|
 | `GET /api/jobs` | Search IT jobs. See the parameters below. |
+| `GET /api/jobs/facets/{company\|state}?facetQuery=` | Search the values of a large facet (company, state) with counts that respect the other filters; takes the same parameters as `/api/jobs` |
 | `GET /api/jobs/{id}` | Full job from Postgres: description, classification, and the rule that decided it |
 | `PUT /api/jobs/{id}/status` | Body `{"status":"SAVED"\|"APPLIED"\|"HIDDEN"\|null}` |
 | `GET/POST /api/saved-searches`, `GET/PUT/DELETE /api/saved-searches/{id}` | Saved searches: `name`, `query`, `filters` (same keys as `/api/jobs`), `alertsEnabled` |
@@ -138,12 +139,18 @@ The report lists 30 random titles per category and 30 random non-IT titles, for 
   - Values are OR within one filter and AND across filters.
   - Repeat a parameter or use commas: `level=SENIOR,STAFF_PLUS`.
 - **Other filters:**
-  - `since=1h|24h|7d`: first detected in that window; baseline jobs are excluded.
+  - `since=1h|24h|7d`: `freshAt` falls in that window (see below).
+  - `fresh=true`: only jobs found after the baseline (`isBaseline=false`), i.e. genuinely new postings.
   - `salaryMin`: a yearly figure, compared with the top of the range (hourly pay × 2080).
   - `status=SAVED|APPLIED|HIDDEN`. Without it, hidden jobs are left out.
 - **Sorting and paging:**
-  - `sort=newest` (the default) `|posted|salary|relevance`.
-  - `page` and `size` (at most 100). Only the first 10,000 results can be paged through.
+  - `sort=newest` (the default, by `freshAt`) `|posted|salary|relevance`.
+  - `page` and `size` (at most 100). Up to 200,000 results can be paged through.
+
+**Freshness (`freshAt`, `isBaseline`).** Jobs already listed when a source was first polled are
+*baseline* jobs: we didn't see them appear, so their `freshAt` is the company's posted date (or first
+detection if the company gives none). Jobs found later have `freshAt` = first detection. The UI shows
+baseline jobs as "Posted <date>" and new ones as "Detected X min ago", with a NEW badge under an hour.
 
 The response has `hits`, `totalHits`, `totalPages` and `facets`. Facet counts are disjunctive: the count
 next to a value is what you would get by adding that value to your current selection. Errors are
@@ -168,6 +175,8 @@ curl localhost:8081/api/health
 | Backend jar | `cd backend && ./mvnw package` → `target/cya-backend.jar` |
 | Web production build | `cd web && npm run build` |
 | Web lint | `cd web && npm run lint` |
+| Web unit tests | `cd web && npm test` |
+| UI screenshots (backend on 8081 with `CYA_DEV_ENABLED=true`, `npm run dev` running) | `cd web && npx playwright install chromium` once, then `node scripts/screenshots.mjs ../reports/screenshots` |
 | Add a shadcn/ui component | `cd web && npx shadcn@latest add <name>` |
 | Stop infrastructure | `docker compose down` (data kept in volumes) |
 | Wipe all data | `docker compose down -v` |

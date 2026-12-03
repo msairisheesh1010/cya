@@ -37,7 +37,7 @@ public class DevController {
                 List.of("Java", "PostgreSQL", "Kubernetes"),
                 new JobSummary.Salary(new java.math.BigDecimal("150000"), new java.math.BigDecimal("190000"), "USD",
                         "YEAR", new java.math.BigDecimal("150000"), new java.math.BigDecimal("190000")),
-                now, now, false, false, null);
+                now, now, now, false, false, null);
         events.publishEvent(new NewJobEvent(job));
         return job;
     }

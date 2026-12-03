@@ -25,6 +25,8 @@ public class JobDocuments {
                    j.employment_type, j.sponsorship, j.tech_tags, j.salary_min, j.salary_max, j.salary_currency,
                    j.salary_period, j.salary_min_annual, j.salary_max_annual, j.posted_at, j.first_seen_at,
                    j.baseline, j.closed_at, s.status AS user_status,
+                   CASE WHEN j.baseline THEN coalesce(j.posted_at, j.first_seen_at) ELSE j.first_seen_at END
+                       AS fresh_at,
                    left(j.description_text, %d) AS description
             FROM jobs j
             JOIN companies c ON c.id = j.company_id
@@ -82,6 +84,7 @@ public class JobDocuments {
                 rs.getBigDecimal("salary_max_annual"),
                 epoch(rs.getTimestamp("posted_at")),
                 rs.getTimestamp("first_seen_at").toInstant().getEpochSecond(),
+                rs.getTimestamp("fresh_at").toInstant().getEpochSecond(),
                 rs.getBoolean("baseline"),
                 closed != null,
                 epoch(closed),

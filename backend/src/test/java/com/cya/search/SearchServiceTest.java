@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SearchServiceTest {
 
     private static JobQuery query(Map<String, List<String>> facets, String status, Duration since, Integer salary) {
-        return new JobQuery(null, facets, since, salary, status, 1, 20, JobQuery.Sort.NEWEST);
+        return new JobQuery(null, facets, since, false, salary, status, 1, 20, JobQuery.Sort.NEWEST);
     }
 
     @Test
@@ -24,9 +24,22 @@ class SearchServiceTest {
     @Test
     void statusSinceAndSalary() {
         var f = SearchService.filters(query(Map.of(), "SAVED", Duration.ofHours(1), 150_000), null);
-        assertThat(f).contains("userStatus = \"SAVED\"", "baseline = false", "salaryMaxAnnual >= 150000");
-        assertThat(f).anyMatch(s -> s.startsWith("firstSeenAt >= "));
+        assertThat(f).contains("userStatus = \"SAVED\"", "salaryMaxAnnual >= 150000");
+        // "posted within" uses freshAt, so a baseline job posted recently counts
+        assertThat(f).anyMatch(s -> s.startsWith("freshAt >= "));
+        assertThat(f).noneMatch(s -> s.contains("isBaseline"));
         assertThat(f).doesNotContain("userStatus != \"HIDDEN\"");
+    }
+
+    @Test
+    void freshOnlyExcludesBaselineJobs() {
+        var q = new JobQuery(null, Map.of(), null, true, null, null, 1, 20, JobQuery.Sort.NEWEST);
+        assertThat(SearchService.filters(q, null)).contains("isBaseline = false");
+    }
+
+    @Test
+    void newestSortsByFreshAt() {
+        assertThat(JobQuery.Sort.NEWEST.meili).isEqualTo("freshAt:desc");
     }
 
     @Test

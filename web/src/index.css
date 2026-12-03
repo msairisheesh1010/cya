@@ -47,6 +47,7 @@
 }
 
 @theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -78,4 +79,67 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+}
+
+@layer base {
+  html {
+    font-feature-settings: 'cv11', 'ss01';
+  }
+}
+
+/* Newly inserted live jobs fade from a soft accent */
+@keyframes highlight {
+  0% {
+    background-color: color-mix(in oklch, var(--color-indigo-500) 16%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+/* Sanitized job description (DOMPurify output: p, h3/h4, ul/ol/li, strong/em, a, code) */
+.job-description {
+  font-size: 14px;
+  line-height: 1.7;
+  color: color-mix(in oklch, var(--color-foreground) 88%, transparent);
+  overflow-wrap: anywhere;
+}
+.job-description > * + * {
+  margin-top: 0.85em;
+}
+.job-description h3,
+.job-description h4 {
+  margin-top: 1.5em;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+.job-description ul,
+.job-description ol {
+  padding-left: 1.25em;
+}
+.job-description ul {
+  list-style: disc;
+}
+.job-description ol {
+  list-style: decimal;
+}
+.job-description li + li {
+  margin-top: 0.3em;
+}
+.job-description li::marker {
+  color: var(--color-muted-foreground);
+}
+.job-description strong,
+.job-description b {
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+.job-description a {
+  color: var(--color-indigo-600);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dark .job-description a {
+  color: var(--color-indigo-400);
 }

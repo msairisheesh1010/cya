@@ -8,6 +8,10 @@ import java.util.List;
 /**
  * One job as stored in Meilisearch. Times are epoch seconds (Meilisearch filters and sorts numbers).
  * Salary figures are as posted ({@code salaryPeriod}); the {@code *Annual} fields are for filtering and sorting.
+ * <p>
+ * {@code freshAt} is when the job became new to the world as far as we can tell: for a baseline job (already
+ * on the board when we started watching it) the company's own posted date, or first-seen if it has none; for
+ * a job detected later, the time we detected it. "Newest" sorting and the "posted within" filter use it.
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record JobDocument(
@@ -37,7 +41,8 @@ public record JobDocument(
         BigDecimal salaryMaxAnnual,
         Long postedAt,
         long firstSeenAt,
-        boolean baseline,
+        long freshAt,
+        boolean isBaseline,
         boolean closed,
         Long closedAt,
         String userStatus,

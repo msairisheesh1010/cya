@@ -17,6 +17,9 @@ public final class JobIndex {
     public static final int DESCRIPTION_CHARS = 2000;
     public static final int CLOSED_RETENTION_DAYS = 30;
 
+    /** Facets with too many values to list in full: the UI searches them (facet search). */
+    public static final List<String> SEARCHABLE_FACETS = List.of("company", "state");
+
     /** Facets the API returns counts for. */
     public static final List<String> FACETS = List.of("category", "subcategory", "level", "workMode", "state",
             "company", "employmentType", "sponsorship", "locationConfidence", "techTags");
@@ -28,9 +31,9 @@ public final class JobIndex {
                 "searchableAttributes", List.of("title", "company", "techTags", "category", "subcategory", "city",
                         "state", "description"),
                 "filterableAttributes", List.of("category", "subcategory", "level", "workMode", "state", "company",
-                        "firstSeenAt", "salaryMin", "salaryMaxAnnual", "closed", "closedAt", "userStatus",
-                        "employmentType", "sponsorship", "locationConfidence", "techTags", "baseline"),
-                "sortableAttributes", List.of("firstSeenAt", "postedAt", "salaryMax", "salaryMaxAnnual"),
+                        "firstSeenAt", "freshAt", "salaryMin", "salaryMaxAnnual", "closed", "closedAt", "userStatus",
+                        "employmentType", "sponsorship", "locationConfidence", "techTags", "isBaseline"),
+                "sortableAttributes", List.of("freshAt", "firstSeenAt", "postedAt", "salaryMax", "salaryMaxAnnual"),
                 // Recency first is applied by the default sort; these keep relevance sane for text queries.
                 "rankingRules", List.of("words", "typo", "proximity", "attribute", "sort", "exactness"),
                 // "Go" must not match "Git", "C" must not match "C#": no typos on tags.

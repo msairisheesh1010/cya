@@ -73,6 +73,7 @@ final class JobQueryParser {
             if (since == null) throw ApiException.badRequest("since must be 1h, 24h or 7d");
         }
 
+        boolean freshOnly = "true".equalsIgnoreCase(p.getFirst("fresh"));
         Integer salaryMin = intParam(p, "salaryMin", 0, 10_000_000, null);
 
         String status = p.getFirst("status");
@@ -104,7 +105,7 @@ final class JobQueryParser {
                 throw ApiException.badRequest("sort must be newest, posted, salary or relevance");
             }
         }
-        return new JobQuery(q, facets, since, salaryMin, status, page, size, sort);
+        return new JobQuery(q, facets, since, freshOnly, salaryMin, status, page, size, sort);
     }
 
     private static List<String> values(MultiValueMap<String, String> p, String name) {

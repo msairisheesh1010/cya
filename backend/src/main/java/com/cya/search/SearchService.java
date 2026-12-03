@@ -26,10 +26,12 @@ public class SearchService {
             "url", "locationRaw", "city", "state", "country", "workMode", "locationConfidence", "category",
             "subcategory", "level", "employmentType", "sponsorship", "techTags", "salaryMin", "salaryMax",
             "salaryCurrency", "salaryPeriod", "salaryMinAnnual", "salaryMaxAnnual", "postedAt", "firstSeenAt",
-            "baseline", "closed", "closedAt", "userStatus");
+            "freshAt", "isBaseline", "closed", "closedAt", "userStatus");
 
     public record Result(List<JobSummary> hits, int page, int size, long totalHits, int totalPages,
                          Map<String, Map<String, Long>> facets, long processingTimeMs) {}
+
+    public record FacetValue(String value, long count) {}
 
     private final MeiliHttp meili;
     private final ObjectMapper json;
@@ -76,6 +78,23 @@ public class SearchService {
                 first.path("totalPages").asInt(), facets, first.path("processingTimeMs").asLong());
     }
 
+    /**
+     * Values of one facet that contain {@code facetQuery}, with counts under the current search and filters
+     * (other than this facet's own, like the disjunctive counts). For facets with thousands of values.
+     */
+    public List<FacetValue> facetSearch(String facet, String facetQuery, JobQuery q) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("facetName", facet);
+        body.put("facetQuery", facetQuery == null ? "" : facetQuery);
+        body.put("q", q.q() == null ? "" : q.q());
+        body.put("filter", String.join(" AND ", filters(q, facet)));
+        JsonNode res = meili.post("/indexes/" + JobIndex.NAME + "/facet-search", body);
+        List<FacetValue> out = new ArrayList<>();
+        for (JsonNode h : res.path("facetHits")) out.add(new FacetValue(h.path("value").asText(), h.path("count").asLong()));
+        out.sort((a, b) -> Long.compare(b.count(), a.count()));
+        return out;
+    }
+
     private static Map<String, Object> base(JobQuery q, List<String> filters) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("indexUid", JobIndex.NAME);
@@ -90,10 +109,8 @@ public class SearchService {
         f.add("closed = false");
         if (q.status() == null) f.add("userStatus != \"HIDDEN\"");
         else f.add("userStatus = " + quote(q.status()));
-        if (q.since() != null) {
-            f.add("baseline = false");
-            f.add("firstSeenAt >= " + Instant.now().minus(q.since()).getEpochSecond());
-        }
+        if (q.since() != null) f.add("freshAt >= " + Instant.now().minus(q.since()).getEpochSecond());
+        if (q.freshOnly()) f.add("isBaseline = false");
         if (q.salaryMin() != null) f.add("salaryMaxAnnual >= " + q.salaryMin());
         q.facetFilters().forEach((facet, values) -> {
             if (facet.equals(exceptFacet) || values.isEmpty()) return;

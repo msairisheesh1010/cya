@@ -4,7 +4,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-/** A job card: what the feed, the SSE stream and notifications show. */
+/**
+ * A job card: what the feed, the SSE stream and notifications show. A baseline card shows "Posted <date>"
+ * ({@code freshAt}); a job detected later shows "Detected X ago" ({@code firstSeenAt}).
+ */
 public record JobSummary(
         long id,
         String title,
@@ -25,7 +28,8 @@ public record JobSummary(
         Salary salary,
         Instant postedAt,
         Instant firstSeenAt,
-        boolean baseline,
+        Instant freshAt,
+        boolean isBaseline,
         boolean closed,
         String userStatus) {
 
@@ -41,6 +45,7 @@ public record JobSummary(
                 d.state(), d.workMode(), d.category(), d.subcategory(), d.level(), d.employmentType(), d.sponsorship(),
                 d.locationConfidence(), d.techTags(), salary,
                 d.postedAt() == null ? null : Instant.ofEpochSecond(d.postedAt()),
-                Instant.ofEpochSecond(d.firstSeenAt()), d.baseline(), d.closed(), d.userStatus());
+                Instant.ofEpochSecond(d.firstSeenAt()), Instant.ofEpochSecond(d.freshAt()), d.isBaseline(), d.closed(),
+                d.userStatus());
     }
 }

@@ -1,5 +1,6 @@
 package com.cya.api;
 
+import com.cya.search.JobIndex;
 import com.cya.search.SearchService;
 import com.cya.search.SearchSync;
 import org.springframework.util.MultiValueMap;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -35,13 +37,27 @@ public class JobController {
 
     /**
      * Search IT jobs. Parameters: q, category, subcategory, level (NOT_SPECIFIED = no level detected), workMode,
-     * state, company, employmentType, sponsorship, locationConfidence, tags, since (1h|24h|7d), salaryMin
+     * state, company, employmentType, sponsorship, locationConfidence, tags, since (1h|24h|7d; by freshAt),
+     * fresh (true = only jobs detected after baseline), salaryMin
      * (yearly), status (SAVED|APPLIED|HIDDEN; hidden jobs are left out otherwise), page, size, sort
      * (newest|posted|salary|relevance).
      */
     @GetMapping
     public SearchService.Result search(@RequestParam MultiValueMap<String, String> params) {
         return search.search(JobQueryParser.parse(params));
+    }
+
+    /**
+     * Facet values matching {@code facetQuery} (company, state), counted under the same parameters as the search.
+     */
+    @GetMapping("/facets/{facet}")
+    public List<SearchService.FacetValue> facetSearch(@PathVariable String facet,
+                                                      @RequestParam(required = false) String facetQuery,
+                                                      @RequestParam MultiValueMap<String, String> params) {
+        if (!JobIndex.SEARCHABLE_FACETS.contains(facet)) {
+            throw ApiException.badRequest("Facet search is available for: " + String.join(", ", JobIndex.SEARCHABLE_FACETS));
+        }
+        return search.facetSearch(facet, facetQuery, JobQueryParser.parse(params));
     }
 
     @GetMapping("/{id}")
