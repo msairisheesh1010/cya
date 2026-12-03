@@ -48,8 +48,40 @@ class JobStoreIntegrationTest {
     }
 
     static NormalizedJob job(String id, String title) {
+        return job(id, title, LocationConfidence.US_EXPLICIT);
+    }
+
+    static NormalizedJob job(String id, String title, LocationConfidence confidence) {
         return new NormalizedJob(id, title, "https://acme.test/jobs/" + id, "h" + id, "desc", "Austin, TX",
-                "Austin", "TX", "US", true, WorkMode.ONSITE, null, null, null, null, "hash:" + id + ":" + title);
+                "Austin", "TX", "US", true, confidence, WorkMode.ONSITE, null, null, null, null,
+                "hash:" + id + ":" + title);
+    }
+
+    @Test
+    void storesLocationConfidenceAndCorrectsAStaleOne() {
+        save(List.of(job("A", "Engineer", LocationConfidence.REMOTE_UNSPECIFIED)), List.of("A"), true, true);
+        assertThat(confidence("A")).isEqualTo("REMOTE_UNSPECIFIED");
+
+        // Same content, but a fresh parse now says otherwise (e.g. a backfilled guess): the row is rewritten.
+        var r = save(List.of(job("A", "Engineer", LocationConfidence.US_EXPLICIT)), List.of("A"), true, false);
+        assertThat(r).isEqualTo(new SaveResultView(0, 1, 0, 0, 0));
+        assertThat(confidence("A")).isEqualTo("US_EXPLICIT");
+
+        // Nothing differs any more: only touched.
+        assertThat(save(List.of(job("A", "Engineer", LocationConfidence.US_EXPLICIT)), List.of("A"), true, false))
+                .isEqualTo(new SaveResultView(0, 0, 1, 0, 0));
+    }
+
+    @Test
+    void refusesToStoreAUsJobWithoutConfidence() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> save(List.of(job("A", "Engineer", null)), List.of("A"), true, true))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private String confidence(String externalId) {
+        return jdbc.sql("SELECT location_confidence FROM jobs WHERE external_id = ?").param(externalId)
+                .query(String.class).single();
     }
 
     SaveResultView save(List<NormalizedJob> jobs, List<String> listed, boolean complete, boolean baseline) {

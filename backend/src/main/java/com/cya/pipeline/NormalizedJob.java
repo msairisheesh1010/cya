@@ -15,6 +15,7 @@ public record NormalizedJob(
         String state,
         String country,
         boolean us,
+        LocationConfidence locationConfidence,
         WorkMode workMode,
         BigDecimal salaryMin,
         BigDecimal salaryMax,

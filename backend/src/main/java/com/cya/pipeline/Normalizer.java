@@ -69,7 +69,7 @@ public class Normalizer {
                 Objects.toString(description, ""), Objects.toString(salaryMin, ""), Objects.toString(salaryMax, "")));
 
         return new NormalizedJob(externalId, title, url, urlHash, description, collapse(raw.locationRaw()),
-                loc.city(), loc.state(), loc.country(), loc.us(), workMode(raw, loc), salaryMin, salaryMax,
+                loc.city(), loc.state(), loc.country(), loc.us(), loc.confidence(), workMode(raw, loc), salaryMin, salaryMax,
                 currency, raw.postedAt(), contentHash);
     }
 

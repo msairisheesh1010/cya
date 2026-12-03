@@ -24,7 +24,7 @@ public class JobStore {
     /** A job absent from this many consecutive complete polls is marked closed. */
     public static final int CLOSE_AFTER_MISSING_POLLS = 3;
 
-    record Existing(String contentHash, boolean closed) {}
+    record Existing(String contentHash, boolean closed, String locationConfidence) {}
 
     /**
      * @param insertedIds         DB ids of rows inserted by this call
@@ -44,13 +44,16 @@ public class JobStore {
         this.template = template;
     }
 
-    /** external_id -> current content hash and closed flag, for every stored job of the source. */
+    /** external_id -> content hash, closed flag and location confidence, for every stored job of the source. */
     public Map<String, Existing> existing(long sourceId) {
         var map = new HashMap<String, Existing>();
-        jdbc.sql("SELECT external_id, content_hash, closed_at IS NOT NULL AS closed FROM jobs WHERE source_id = ?")
+        jdbc.sql("""
+                        SELECT external_id, content_hash, closed_at IS NOT NULL AS closed, location_confidence
+                        FROM jobs WHERE source_id = ?
+                        """)
                 .param(sourceId)
                 .query(rs -> {
-                    map.put(rs.getString(1), new Existing(rs.getString(2), rs.getBoolean(3)));
+                    map.put(rs.getString(1), new Existing(rs.getString(2), rs.getBoolean(3), rs.getString(4)));
                 });
         return map;
     }
@@ -75,7 +78,10 @@ public class JobStore {
             if (e == null) toInsert.add(j);
             else {
                 if (e.closed()) reopened++;
-                if (e.contentHash().equals(j.contentHash())) toTouch.add(j.externalId());
+                // A stored confidence that differs from a fresh parse (a backfilled guess, or a parser
+                // improvement) counts as a change, so stored rows converge on the current logic.
+                boolean sameConfidence = confidenceName(j).equals(e.locationConfidence());
+                if (sameConfidence && e.contentHash().equals(j.contentHash())) toTouch.add(j.externalId());
                 else toUpdate.add(j);
             }
         }
@@ -116,8 +122,8 @@ public class JobStore {
         String sql = """
                 INSERT INTO jobs (company_id, source_id, external_id, url, url_hash, title, description_text,
                     location_raw, city, state, country, work_mode, salary_min, salary_max, salary_currency,
-                    posted_at, baseline, content_hash)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    posted_at, baseline, content_hash, location_confidence)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (source_id, external_id) DO NOTHING
                 RETURNING id
                 """;
@@ -125,7 +131,7 @@ public class JobStore {
             List<Long> id = template.query(sql, (rs, n) -> rs.getLong(1),
                     companyId, sourceId, j.externalId(), j.url(), j.urlHash(), j.title(), j.descriptionText(),
                     j.locationRaw(), j.city(), j.state(), j.country(), j.workMode().name(), j.salaryMin(),
-                    j.salaryMax(), j.salaryCurrency(), timestamp(j), baseline, j.contentHash());
+                    j.salaryMax(), j.salaryCurrency(), timestamp(j), baseline, j.contentHash(), confidenceName(j));
             if (!id.isEmpty()) {
                 ids.add(id.getFirst());
                 externalIds.add(j.externalId());
@@ -139,7 +145,7 @@ public class JobStore {
         template.batchUpdate("""
                         UPDATE jobs SET url = ?, url_hash = ?, title = ?, description_text = ?, location_raw = ?,
                             city = ?, state = ?, country = ?, work_mode = ?, salary_min = ?, salary_max = ?,
-                            salary_currency = ?, posted_at = ?, content_hash = ?,
+                            salary_currency = ?, posted_at = ?, content_hash = ?, location_confidence = ?,
                             last_seen_at = now(), missing_polls = 0, closed_at = NULL
                         WHERE source_id = ? AND external_id = ?
                         """,
@@ -158,9 +164,18 @@ public class JobStore {
                     ps.setString(12, j.salaryCurrency());
                     ps.setObject(13, timestamp(j), Types.TIMESTAMP);
                     ps.setString(14, j.contentHash());
-                    ps.setLong(15, sourceId);
-                    ps.setString(16, j.externalId());
+                    ps.setString(15, confidenceName(j));
+                    ps.setLong(16, sourceId);
+                    ps.setString(17, j.externalId());
                 });
+    }
+
+    /** Stored jobs are US jobs, which always have a confidence; fail loudly rather than write NULL. */
+    private static String confidenceName(NormalizedJob j) {
+        if (j.locationConfidence() == null) {
+            throw new IllegalArgumentException("US job without location confidence: " + j.externalId());
+        }
+        return j.locationConfidence().name();
     }
 
     private static Timestamp timestamp(NormalizedJob j) {

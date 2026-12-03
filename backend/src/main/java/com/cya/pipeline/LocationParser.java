@@ -28,8 +28,10 @@ public class LocationParser {
         public static final Hints NONE = new Hints(null, null, null, null);
     }
 
-    public record ParsedLocation(boolean us, String city, String state, String country, boolean remote) {
-        static final ParsedLocation NOT_US = new ParsedLocation(false, null, null, null, false);
+    /** @param confidence why the job counts as US; null when {@code us} is false */
+    public record ParsedLocation(boolean us, String city, String state, String country, boolean remote,
+                                 LocationConfidence confidence) {
+        static final ParsedLocation NOT_US = new ParsedLocation(false, null, null, null, false, null);
     }
 
     enum Verdict { US, FOREIGN, REMOTE_ONLY, UNKNOWN }
@@ -174,9 +176,9 @@ public class LocationParser {
         String hintCountry = normalizeCountry(hints.country());
         var main = classifyAll(raw);
         // Main text says nothing useful (e.g. "N/A") -> try the fallback text (e.g. Greenhouse offices).
-        final List<Segment> segments =
-                main.stream().allMatch(s -> s.verdict() == Verdict.UNKNOWN) && hints.fallbackText() != null
-                        ? classifyAll(hints.fallbackText()) : main;
+        final boolean usedFallback =
+                main.stream().allMatch(s -> s.verdict() == Verdict.UNKNOWN) && hints.fallbackText() != null;
+        final List<Segment> segments = usedFallback ? classifyAll(hints.fallbackText()) : main;
 
         // Remote only counts where it applies to the US: "NYC; Remote (Canada)" is not a remote US job.
         boolean remote = segments.stream().anyMatch(s -> s.remote()
@@ -185,14 +187,20 @@ public class LocationParser {
                 .or(() -> segments.stream().filter(s -> s.verdict() == Verdict.US).findFirst())
                 .orElse(null);
 
-        boolean us;
-        if (firstUs != null) us = true;
-        else if ("US".equals(hintCountry)) us = true;
-        else if (hintCountry != null) us = false;                       // structured non-US country wins
-        else if (segments.stream().anyMatch(s -> s.verdict() == Verdict.FOREIGN)) us = false;
-        else us = segments.stream().anyMatch(s -> s.verdict() == Verdict.REMOTE_ONLY);
-
-        if (!us) return ParsedLocation.NOT_US;
+        LocationConfidence confidence;
+        if (firstUs != null) {
+            confidence = usedFallback ? LocationConfidence.US_FROM_OFFICE : LocationConfidence.US_EXPLICIT;
+        } else if ("US".equals(hintCountry)) {
+            confidence = LocationConfidence.US_EXPLICIT;                  // structured country field
+        } else if (hintCountry != null) {
+            return ParsedLocation.NOT_US;                                 // structured non-US country wins
+        } else if (segments.stream().anyMatch(s -> s.verdict() == Verdict.FOREIGN)) {
+            return ParsedLocation.NOT_US;
+        } else if (segments.stream().anyMatch(s -> s.verdict() == Verdict.REMOTE_ONLY)) {
+            confidence = LocationConfidence.REMOTE_UNSPECIFIED;
+        } else {
+            return ParsedLocation.NOT_US;
+        }
 
         String city = firstUs != null ? firstUs.city() : null;
         String state = firstUs != null ? firstUs.state() : null;
@@ -200,7 +208,7 @@ public class LocationParser {
             state = stateCode(hints.region());
             if (city == null && state != null) city = blankToNull(hints.city());
         }
-        return new ParsedLocation(true, city, state, "US", remote);
+        return new ParsedLocation(true, city, state, "US", remote, confidence);
     }
 
     // ---------------------------------------------------------------- segment classification

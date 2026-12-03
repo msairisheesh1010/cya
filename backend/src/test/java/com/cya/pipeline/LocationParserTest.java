@@ -124,6 +124,61 @@ class LocationParserTest {
                 .isTrue();
     }
 
+    // ---------------------------------------------------------------- location confidence
+
+    @ParameterizedTest
+    @ValueSource(strings = {"San Francisco, CA", "Seattle, San Francisco, New York City", "California", "US",
+            "United States - Remote", "Remote (US)", "US / Canada", "Washington, D.C.", "London, UK; Denver, CO"})
+    void namedUsPlaceIsExplicit(String raw) {
+        assertThat(parser.parse(raw).confidence()).isEqualTo(LocationConfidence.US_EXPLICIT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Remote", "Fully Remote", "Anywhere", "Remote, Global", "Remote, AMER",
+            "Remote - Worldwide"})
+    void bareOrOpenRegionRemoteIsUnspecified(String raw) {
+        assertThat(parser.parse(raw).confidence()).isEqualTo(LocationConfidence.REMOTE_UNSPECIFIED);
+    }
+
+    @Test
+    void usPlaceWinsOverRemoteInTheSameListing() {
+        assertThat(parser.parse("Remote; Austin, TX").confidence()).isEqualTo(LocationConfidence.US_EXPLICIT);
+    }
+
+    @Test
+    void greenhouseOfficeFallbackIsFromOffice() {
+        var loc = parser.parse("N/A", new Hints(null, null, null, "US"));
+        assertThat(loc.confidence()).isEqualTo(LocationConfidence.US_FROM_OFFICE);
+        assertThat(parser.parse("LOCATION", new Hints(null, null, null, "New York; London")).confidence())
+                .isEqualTo(LocationConfidence.US_FROM_OFFICE);
+    }
+
+    @Test
+    void officeFallbackThatIsOnlyRemoteIsUnspecified() {
+        assertThat(parser.parse("N/A", new Hints(null, null, null, "Remote")).confidence())
+                .isEqualTo(LocationConfidence.REMOTE_UNSPECIFIED);
+    }
+
+    @Test
+    void usableMainTextIgnoresOfficesForConfidence() {
+        assertThat(parser.parse("Chicago", new Hints(null, null, null, "US")).confidence())
+                .isEqualTo(LocationConfidence.US_EXPLICIT);
+    }
+
+    @Test
+    void structuredUsCountryIsExplicitEvenWithBareRemoteText() {
+        assertThat(parser.parse("Remote", new Hints("US", null, null, null)).confidence())
+                .isEqualTo(LocationConfidence.US_EXPLICIT);
+        assertThat(parser.parse("HQ", new Hints("USA", "NY", null, null)).confidence())
+                .isEqualTo(LocationConfidence.US_EXPLICIT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"London, UK", "Remote (Canada)", "Remote, APAC", "N/A"})
+    void nonUsHasNoConfidence(String raw) {
+        assertThat(parser.parse(raw).confidence()).isNull();
+    }
+
     @Test
     void stateCodeHelpers() {
         assertThat(LocationParser.stateCode("ny")).isEqualTo("NY");
