@@ -1,5 +1,5 @@
 import { forwardRef } from 'react'
-import { Keyboard, Monitor, Moon, Search, Sun, X } from 'lucide-react'
+import { Keyboard, Monitor, Moon, Search, Settings2, Sun, X } from 'lucide-react'
 import type { StreamState } from '@/hooks/useLiveJobs'
 import type { ThemePref } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
@@ -80,6 +80,14 @@ export const Header = forwardRef<HTMLInputElement, Props>(function Header(
           </span>
           {stream === 'live' ? 'Live' : 'Connecting'}
         </span>
+        <a
+          href="/admin"
+          aria-label="Sources: add a company"
+          title="Sources: add a company"
+          className="grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <Settings2 className="size-4" />
+        </a>
         <button
           type="button"
           onClick={onShortcuts}

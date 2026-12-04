@@ -28,6 +28,7 @@ public class HostRateLimiter {
     private final LongSupplier clock;
     private final Sleeper sleeper;
     private final Map<String, TokenBucket> buckets = new ConcurrentHashMap<>();
+    private final Map<String, TokenBucket> platformBuckets = new ConcurrentHashMap<>();
 
     /**
      * Requests granted for one host since startup.
@@ -46,12 +47,23 @@ public class HostRateLimiter {
         this.sleeper = sleeper;
     }
 
+    /**
+     * Waits for the host's own bucket, then for its platform's shared bucket (if the host falls under a
+     * configured platform suffix). Taking them one after the other keeps both limits exact.
+     */
     public void acquire(String host) throws InterruptedException {
         String key = host == null ? "" : host.toLowerCase(Locale.ROOT);
         buckets.computeIfAbsent(key, h -> {
             HostLimit l = limitFor(h);
             return new TokenBucket(l.perSecond(), Math.max(1, l.burst()));
         }).acquire();
+        String platform = platformFor(key);
+        if (platform != null) {
+            platformBuckets.computeIfAbsent(platform, p -> {
+                HostLimit l = config.platforms().get(p);
+                return new TokenBucket(l.perSecond(), Math.max(1, l.burst()));
+            }).acquire();
+        }
     }
 
     /** Measured request rate per host since startup (CLAUDE.md Phase 7: requests/sec per host). */
@@ -59,6 +71,31 @@ public class HostRateLimiter {
         var out = new java.util.TreeMap<String, HostStats>();
         buckets.forEach((host, b) -> out.put(host, b.stats()));
         return out;
+    }
+
+    /** Measured request rate per platform (all hosts under the suffix together), keyed like "*.icims.com". */
+    public Map<String, HostStats> platformStats() {
+        var out = new java.util.TreeMap<String, HostStats>();
+        platformBuckets.forEach((p, b) -> out.put("*" + p, b.stats()));
+        return out;
+    }
+
+    /** The configured platform suffix a host belongs to (".myworkdayjobs.com"), or null. Longest match wins. */
+    public String platformFor(String host) {
+        if (host == null) return null;
+        String h = host.toLowerCase(Locale.ROOT);
+        String best = null;
+        for (String suffix : config.platforms().keySet()) {
+            if ((h.endsWith(suffix) || h.equals(suffix.substring(1))) && (best == null || suffix.length() > best.length())) {
+                best = suffix;
+            }
+        }
+        return best;
+    }
+
+    /** The aggregate limit of a platform suffix, or null if none is configured. */
+    public HostLimit platformLimit(String suffix) {
+        return suffix == null ? null : config.platforms().get(suffix);
     }
 
     public HostLimit limitFor(String host) {

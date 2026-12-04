@@ -74,7 +74,8 @@ class JobStoreIntegrationTest {
         var c = new Classification(true, "Software Engineering", "Backend", Level.SENIOR, "backend", WorkMode.ONSITE,
                 EmploymentType.CONTRACT, Sponsorship.NO_SPONSORSHIP, List.of("Java", "AWS"), salary);
         return new NormalizedJob(id, title, "https://acme.test/jobs/" + id, "h" + id, "desc", "Austin, TX",
-                "Austin", "TX", "US", true, confidence, false, hints, null, "hash:" + id + ":" + title, c);
+                "Austin", "TX", "US", true, confidence, false, hints, null, "hash:" + id + ":" + title,
+                "list:" + id + ":" + title, false, c);
     }
 
     @Test

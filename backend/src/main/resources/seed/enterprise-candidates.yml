@@ -1,0 +1,67 @@
+# Large US employers to register by careers URL (Phase 5). Input of `./cya resolve`: each URL is fingerprinted,
+# probed and registered; `./cya resolve --write=src/main/resources/seed/enterprise.yml` writes the result as a
+# seed file (resolved type + config, or the detected platform for companies without an adapter yet).
+# Only the public careers landing page is given here, exactly as a person would paste it.
+companies:
+  # ---------------- Banks / financial services
+  - { name: JPMorgan Chase,   domain: jpmorganchase.com,  hqState: NY, industry: Banking,    careersUrl: "https://careers.jpmorgan.com/us/en/home" }
+  - { name: Bank of America,  domain: bankofamerica.com,  hqState: NC, industry: Banking,    careersUrl: "https://careers.bankofamerica.com/en-us" }
+  - { name: Wells Fargo,      domain: wellsfargo.com,     hqState: CA, industry: Banking,    careersUrl: "https://www.wellsfargojobs.com/en/" }
+  - { name: Citi,             domain: citi.com,           hqState: NY, industry: Banking,    careersUrl: "https://jobs.citi.com/" }
+  - { name: Capital One,      domain: capitalone.com,     hqState: VA, industry: Banking,    careersUrl: "https://www.capitalonecareers.com/" }
+  - { name: U.S. Bank,        domain: usbank.com,         hqState: MN, industry: Banking,    careersUrl: "https://careers.usbank.com/global/en" }
+  - { name: PNC,              domain: pnc.com,            hqState: PA, industry: Banking,    careersUrl: "https://careers.pnc.com/global/en" }
+  - { name: Truist,           domain: truist.com,         hqState: NC, industry: Banking,    careersUrl: "https://careers.truist.com/us/en" }
+  - { name: Goldman Sachs,    domain: goldmansachs.com,   hqState: NY, industry: Banking,    careersUrl: "https://higher.gs.com/" }
+  - { name: Morgan Stanley,   domain: morganstanley.com,  hqState: NY, industry: Banking,    careersUrl: "https://www.morganstanley.com/careers" }
+  - { name: American Express, domain: americanexpress.com, hqState: NY, industry: Financial services, careersUrl: "https://www.americanexpress.com/en-us/careers/" }
+  - { name: Charles Schwab,   domain: schwab.com,         hqState: TX, industry: Financial services, careersUrl: "https://www.schwabjobs.com/" }
+  - { name: Fidelity Investments, domain: fidelity.com,   hqState: MA, industry: Financial services, careersUrl: "https://jobs.fidelity.com/" }
+  # ---------------- Healthcare / pharma
+  - { name: UnitedHealth Group, domain: unitedhealthgroup.com, hqState: MN, industry: Healthcare, careersUrl: "https://www.unitedhealthgroup.com/careers.html" }
+  - { name: CVS Health,       domain: cvshealth.com,      hqState: RI, industry: Healthcare, careersUrl: "https://jobs.cvshealth.com/us/en" }
+  - { name: Elevance Health,  domain: elevancehealth.com, hqState: IN, industry: Healthcare, careersUrl: "https://careers.elevancehealth.com/" }
+  - { name: The Cigna Group,  domain: thecignagroup.com,  hqState: CT, industry: Healthcare, careersUrl: "https://jobs.thecignagroup.com/us/en" }
+  - { name: Humana,           domain: humana.com,         hqState: KY, industry: Healthcare, careersUrl: "https://careers.humana.com/" }
+  - { name: HCA Healthcare,   domain: hcahealthcare.com,  hqState: TN, industry: Healthcare, careersUrl: "https://careers.hcahealthcare.com/" }
+  - { name: Kaiser Permanente, domain: kaiserpermanente.org, hqState: CA, industry: Healthcare, careersUrl: "https://www.kaiserpermanentejobs.org/" }
+  - { name: Johnson & Johnson, domain: jnj.com,           hqState: NJ, industry: Healthcare, careersUrl: "https://www.careers.jnj.com/" }
+  - { name: Pfizer,           domain: pfizer.com,         hqState: NY, industry: Healthcare, careersUrl: "https://www.pfizer.com/about/careers" }
+  - { name: Mayo Clinic,      domain: mayoclinic.org,     hqState: MN, industry: Healthcare, careersUrl: "https://jobs.mayoclinic.org/" }
+  # ---------------- Retail
+  - { name: Walmart,          domain: walmart.com,        hqState: AR, industry: Retail,     careersUrl: "https://careers.walmart.com/" }
+  - { name: Target,           domain: target.com,         hqState: MN, industry: Retail,     careersUrl: "https://corporate.target.com/careers" }
+  - { name: The Home Depot,   domain: homedepot.com,      hqState: GA, industry: Retail,     careersUrl: "https://careers.homedepot.com/" }
+  - { name: Lowe's,           domain: lowes.com,          hqState: NC, industry: Retail,     careersUrl: "https://talent.lowes.com/us/en" }
+  - { name: Costco,           domain: costco.com,         hqState: WA, industry: Retail,     careersUrl: "https://www.costco.com/jobs.html" }
+  - { name: Kroger,           domain: kroger.com,         hqState: OH, industry: Retail,     careersUrl: "https://www.krogerfamilycareers.com/" }
+  - { name: Best Buy,         domain: bestbuy.com,        hqState: MN, industry: Retail,     careersUrl: "https://jobs.bestbuy.com/bby" }
+  - { name: Nike,             domain: nike.com,           hqState: OR, industry: Retail,     careersUrl: "https://careers.nike.com/" }
+  - { name: Macy's,           domain: macys.com,          hqState: NY, industry: Retail,     careersUrl: "https://www.macysjobs.com/" }
+  # ---------------- Consulting / IT services
+  - { name: Accenture,        domain: accenture.com,      hqState: NY, industry: Consulting, careersUrl: "https://www.accenture.com/us-en/careers" }
+  - { name: Deloitte,         domain: deloitte.com,       hqState: NY, industry: Consulting, careersUrl: "https://apply.deloitte.com/" }
+  - { name: PwC,              domain: pwc.com,            hqState: NY, industry: Consulting, careersUrl: "https://www.pwc.com/us/en/careers.html" }
+  - { name: EY,               domain: ey.com,             hqState: NY, industry: Consulting, careersUrl: "https://careers.ey.com/" }
+  - { name: KPMG,             domain: kpmg.com,           hqState: NY, industry: Consulting, careersUrl: "https://www.kpmguscareers.com/" }
+  - { name: Booz Allen Hamilton, domain: boozallen.com,   hqState: VA, industry: Consulting, careersUrl: "https://careers.boozallen.com/" }
+  - { name: Leidos,           domain: leidos.com,         hqState: VA, industry: Consulting, careersUrl: "https://careers.leidos.com/" }
+  - { name: SAIC,             domain: saic.com,           hqState: VA, industry: Consulting, careersUrl: "https://jobs.saic.com/" }
+  - { name: Cognizant,        domain: cognizant.com,      hqState: NJ, industry: Consulting, careersUrl: "https://careers.cognizant.com/us-en/" }
+  # ---------------- Insurance
+  - { name: State Farm,       domain: statefarm.com,      hqState: IL, industry: Insurance,  careersUrl: "https://jobs.statefarm.com/" }
+  - { name: Progressive,      domain: progressive.com,    hqState: OH, industry: Insurance,  careersUrl: "https://careers.progressive.com/" }
+  - { name: Allstate,         domain: allstate.com,       hqState: IL, industry: Insurance,  careersUrl: "https://www.allstate.jobs/" }
+  - { name: Liberty Mutual,   domain: libertymutual.com,  hqState: MA, industry: Insurance,  careersUrl: "https://jobs.libertymutualgroup.com/" }
+  - { name: MetLife,          domain: metlife.com,        hqState: NY, industry: Insurance,  careersUrl: "https://www.metlifecareers.com/en_US/ml" }
+  - { name: Prudential,       domain: prudential.com,     hqState: NJ, industry: Insurance,  careersUrl: "https://jobs.prudential.com/" }
+  - { name: Travelers,        domain: travelers.com,      hqState: NY, industry: Insurance,  careersUrl: "https://careers.travelers.com/" }
+  - { name: USAA,             domain: usaa.com,           hqState: TX, industry: Insurance,  careersUrl: "https://www.usaajobs.com/" }
+  - { name: Nationwide,       domain: nationwide.com,     hqState: OH, industry: Insurance,  careersUrl: "https://www.nationwide.com/personal/about-us/careers/" }
+  # ---------------- Telecom
+  - { name: AT&T,             domain: att.com,            hqState: TX, industry: Telecom,    careersUrl: "https://www.att.jobs/" }
+  - { name: Verizon,          domain: verizon.com,        hqState: NY, industry: Telecom,    careersUrl: "https://mycareer.verizon.com/" }
+  - { name: T-Mobile,         domain: t-mobile.com,       hqState: WA, industry: Telecom,    careersUrl: "https://careers.t-mobile.com/" }
+  - { name: Comcast,          domain: comcast.com,        hqState: PA, industry: Telecom,    careersUrl: "https://jobs.comcast.com/" }
+  - { name: Charter (Spectrum), domain: spectrum.com,     hqState: CT, industry: Telecom,    careersUrl: "https://jobs.spectrum.com/" }
+  - { name: Lumen,            domain: lumen.com,          hqState: LA, industry: Telecom,    careersUrl: "https://jobs.lumen.com/" }

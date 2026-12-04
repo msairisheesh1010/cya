@@ -3,7 +3,11 @@ package com.cya.discovery;
 import com.cya.adapters.SourceType;
 import com.cya.config.PollingProperties;
 import com.cya.config.TieringProperties;
+import com.cya.config.DetailProperties;
+import com.cya.polling.HostRateLimiter;
+import com.cya.polling.PollCost;
 import com.cya.polling.TierManager;
+import org.springframework.context.annotation.Bean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -29,8 +33,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DiscoveryIntegrationTest {
 
     @TestConfiguration
-    @EnableConfigurationProperties({PollingProperties.class, TieringProperties.class})
-    static class Config {}
+    @EnableConfigurationProperties({PollingProperties.class, TieringProperties.class, DetailProperties.class})
+    static class Config {
+        @Bean
+        HostRateLimiter hostRateLimiter(PollingProperties polling) {
+            return new HostRateLimiter(polling);
+        }
+
+        /** No costs: these tests cover activity tiering; cost-aware capping has CostAwareTieringTest. */
+        @Bean
+        PollCost pollCost() {
+            return new PollCost(null, null, null, null) {
+                @Override
+                public List<SourceCost> all() {
+                    return List.of();
+                }
+            };
+        }
+    }
 
     @Container
     @ServiceConnection

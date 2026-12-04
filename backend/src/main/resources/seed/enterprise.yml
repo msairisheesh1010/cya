@@ -1,0 +1,687 @@
+# Enterprise employers, written by `./cya resolve --write=...` on 2026-12-03 from seed/enterprise-candidates.yml.
+# resolveStatus RESOLVED: polled through the detected platform (sources). UNSUPPORTED: platform detected,
+# no adapter yet. UNRESOLVED / ERROR: nothing pollable found. The last three are Phase 6 candidates.
+# Loaded at startup by SeedLoader (no network); re-run the command to refresh.
+companies:
+- name: JPMorgan Chase
+  domain: jpmorganchase.com
+  careersUrl: https://careers.jpmorgan.com/us/en/home
+  hqState: NY
+  industry: Banking
+  tier: WARM
+  platform: ORACLE
+  resolveStatus: RESOLVED
+  resolveDetail: "Oracle Recruiting Cloud: 6533 jobs, 4881 in the US"
+  sources:
+  - type: ORACLE
+    config:
+      host: jpmc.fa.oraclecloud.com
+      siteNumber: CX_1001
+- name: Bank of America
+  domain: bankofamerica.com
+  careersUrl: https://careers.bankofamerica.com/en-us
+  hqState: NC
+  industry: Banking
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 1967 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: ghr.wd1.myworkdayjobs.com
+      site: lateral-us
+      tenant: ghr
+- name: Wells Fargo
+  domain: wellsfargo.com
+  careersUrl: https://www.wellsfargojobs.com/en/
+  hqState: CA
+  industry: Banking
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://www.wellsfargojobs.com/en/;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: Citi
+  domain: citi.com
+  careersUrl: https://jobs.citi.com/
+  hqState: NY
+  industry: Banking
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: at least 2000 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: citi.wd5.myworkdayjobs.com
+      site: 2
+      tenant: citi
+- name: Capital One
+  domain: capitalone.com
+  careersUrl: https://www.capitalonecareers.com/
+  hqState: VA
+  industry: Banking
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: at least 2046 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: capitalone.wd12.myworkdayjobs.com
+      site: Capital_One
+      tenant: capitalone
+- name: U.S. Bank
+  domain: usbank.com
+  careersUrl: https://careers.usbank.com/global/en
+  hqState: MN
+  industry: Banking
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 1195 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: usbank.wd1.myworkdayjobs.com
+      site: US_Bank_Careers
+      tenant: usbank
+- name: PNC
+  domain: pnc.com
+  careersUrl: https://careers.pnc.com/global/en
+  hqState: PA
+  industry: Banking
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 1695 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: pnc.wd5.myworkdayjobs.com
+      site: External
+      tenant: pnc
+- name: Truist
+  domain: truist.com
+  careersUrl: https://careers.truist.com/us/en
+  hqState: NC
+  industry: Banking
+  tier: WARM
+  platform: PHENOM
+  resolveStatus: UNSUPPORTED
+  resolveDetail: Phenom detected; no adapter yet
+  sources: []
+- name: Goldman Sachs
+  domain: goldmansachs.com
+  careersUrl: https://higher.gs.com/
+  hqState: NY
+  industry: Banking
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: robots.txt disallows the careers page (robots.txt disallows the page)
+  sources: []
+- name: Morgan Stanley
+  domain: morganstanley.com
+  careersUrl: https://www.morganstanley.com/careers
+  hqState: NY
+  industry: Banking
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: robots.txt disallows the careers page (robots.txt disallows the page)
+  sources: []
+- name: American Express
+  domain: americanexpress.com
+  careersUrl: https://www.americanexpress.com/en-us/careers/
+  hqState: NY
+  industry: Financial services
+  tier: WARM
+  platform: EIGHTFOLD
+  resolveStatus: UNSUPPORTED
+  resolveDetail: Eightfold detected; no adapter yet
+  sources: []
+- name: Charles Schwab
+  domain: schwab.com
+  careersUrl: https://www.schwabjobs.com/
+  hqState: TX
+  industry: Financial services
+  tier: WARM
+  platform: ICIMS
+  resolveStatus: ERROR
+  resolveDetail: "iCIMS source did not answer: robots.txt disallows /jobs/search"
+  sources: []
+- name: Fidelity Investments
+  domain: fidelity.com
+  careersUrl: https://jobs.fidelity.com/
+  hqState: MA
+  industry: Financial services
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://jobs.fidelity.com/;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: UnitedHealth Group
+  domain: unitedhealthgroup.com
+  careersUrl: https://www.unitedhealthgroup.com/careers.html
+  hqState: MN
+  industry: Healthcare
+  tier: WARM
+  platform: TALEO
+  resolveStatus: UNSUPPORTED
+  resolveDetail: Oracle Taleo detected; no adapter yet
+  sources: []
+- name: CVS Health
+  domain: cvshealth.com
+  careersUrl: https://jobs.cvshealth.com/us/en
+  hqState: RI
+  industry: Healthcare
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: at least 18159 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: cvshealth.wd1.myworkdayjobs.com
+      site: CVS_Health_Careers
+      tenant: cvshealth
+- name: Elevance Health
+  domain: elevancehealth.com
+  careersUrl: https://careers.elevancehealth.com/
+  hqState: IN
+  industry: Healthcare
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 291 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: elevancehealth.wd1.myworkdayjobs.com
+      site: ANT
+      tenant: elevancehealth
+- name: The Cigna Group
+  domain: thecignagroup.com
+  careersUrl: https://jobs.thecignagroup.com/us/en
+  hqState: CT
+  industry: Healthcare
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: robots.txt disallows the careers page (robots.txt disallows the page)
+  sources: []
+- name: Humana
+  domain: humana.com
+  careersUrl: https://careers.humana.com/
+  hqState: KY
+  industry: Healthcare
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 366 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: humana.wd5.myworkdayjobs.com
+      site: Humana_External_Career_Site
+      tenant: humana
+- name: HCA Healthcare
+  domain: hcahealthcare.com
+  careersUrl: https://careers.hcahealthcare.com/
+  hqState: TN
+  industry: Healthcare
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://careers.hcahealthcare.com/;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: Kaiser Permanente
+  domain: kaiserpermanente.org
+  careersUrl: https://www.kaiserpermanentejobs.org/
+  hqState: CA
+  industry: Healthcare
+  tier: WARM
+  platform: AVATURE
+  resolveStatus: UNSUPPORTED
+  resolveDetail: Avature detected; no adapter yet
+  sources: []
+- name: Johnson & Johnson
+  domain: jnj.com
+  careersUrl: https://www.careers.jnj.com/
+  hqState: NJ
+  industry: Healthcare
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://www.careers.jnj.com/;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: Pfizer
+  domain: pfizer.com
+  careersUrl: https://www.pfizer.com/about/careers
+  hqState: NY
+  industry: Healthcare
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://www.pfizer.com/about/careers;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: Mayo Clinic
+  domain: mayoclinic.org
+  careersUrl: https://jobs.mayoclinic.org/
+  hqState: MN
+  industry: Healthcare
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: robots.txt disallows the careers page (robots.txt disallows the page)
+  sources: []
+- name: Walmart
+  domain: walmart.com
+  careersUrl: https://careers.walmart.com/
+  hqState: AR
+  industry: Retail
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "no hiring platform found (redirected to https://careers.walmart.com/us/en/home;\
+    \ headless browser: 75 network requests)"
+  sources: []
+- name: Target
+  domain: target.com
+  careersUrl: https://corporate.target.com/careers
+  hqState: MN
+  industry: Retail
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: at least 2000 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: target.wd5.myworkdayjobs.com
+      site: targetcareers
+      tenant: target
+- name: The Home Depot
+  domain: homedepot.com
+  careersUrl: https://careers.homedepot.com/
+  hqState: GA
+  industry: Retail
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 911 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: homedepot.wd5.myworkdayjobs.com
+      site: CareerDepot
+      tenant: homedepot
+- name: Lowe's
+  domain: lowes.com
+  careersUrl: https://talent.lowes.com/us/en
+  hqState: NC
+  industry: Retail
+  tier: WARM
+  platform: PHENOM
+  resolveStatus: UNSUPPORTED
+  resolveDetail: Phenom detected; no adapter yet
+  sources: []
+- name: Costco
+  domain: costco.com
+  careersUrl: https://www.costco.com/jobs.html
+  hqState: WA
+  industry: Retail
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "no hiring platform found (redirected to https://www.costco.com/f/-/careers;\
+    \ headless browser: 266 network requests)"
+  sources: []
+- name: Kroger
+  domain: kroger.com
+  careersUrl: https://www.krogerfamilycareers.com/
+  hqState: OH
+  industry: Retail
+  tier: WARM
+  platform: ORACLE
+  resolveStatus: RESOLVED
+  resolveDetail: "Oracle Recruiting Cloud: 10657 jobs, 10765 in the US"
+  sources:
+  - type: ORACLE
+    config:
+      host: eluq.fa.us2.oraclecloud.com
+      siteNumber: CX_2001
+- name: Best Buy
+  domain: bestbuy.com
+  careersUrl: https://jobs.bestbuy.com/bby
+  hqState: MN
+  industry: Retail
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "no hiring platform found (headless browser: 72 network requests)"
+  sources: []
+- name: Nike
+  domain: nike.com
+  careersUrl: https://careers.nike.com/
+  hqState: OR
+  industry: Retail
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 600 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: nike.wd1.myworkdayjobs.com
+      site: nke
+      tenant: nike
+- name: Macy's
+  domain: macys.com
+  careersUrl: https://www.macysjobs.com/
+  hqState: NY
+  industry: Retail
+  tier: WARM
+  platform: ORACLE
+  resolveStatus: RESOLVED
+  resolveDetail: "Oracle Recruiting Cloud: 5304 jobs, 5268 in the US"
+  sources:
+  - type: ORACLE
+    config:
+      host: ebwh.fa.us2.oraclecloud.com
+      siteNumber: CX_1
+- name: Accenture
+  domain: accenture.com
+  careersUrl: https://www.accenture.com/us-en/careers
+  hqState: NY
+  industry: Consulting
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: at least 2000 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: accenture.wd103.myworkdayjobs.com
+      site: AccentureCareers
+      tenant: accenture
+- name: Deloitte
+  domain: deloitte.com
+  careersUrl: https://apply.deloitte.com/
+  hqState: NY
+  industry: Consulting
+  tier: WARM
+  platform: AVATURE
+  resolveStatus: UNSUPPORTED
+  resolveDetail: Avature detected; no adapter yet
+  sources: []
+- name: PwC
+  domain: pwc.com
+  careersUrl: https://www.pwc.com/us/en/careers.html
+  hqState: NY
+  industry: Consulting
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://www.pwc.com/us/en/careers.html;\
+    \ headless browser: 107 network requests)"
+  sources: []
+- name: EY
+  domain: ey.com
+  careersUrl: https://careers.ey.com/
+  hqState: NY
+  industry: Consulting
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: robots.txt disallows the careers page (robots.txt disallows the page)
+  sources: []
+- name: KPMG
+  domain: kpmg.com
+  careersUrl: https://www.kpmguscareers.com/
+  hqState: NY
+  industry: Consulting
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "no hiring platform found (redirected to https://www.kpmguscareers.com/job-search/;\
+    \ followed job search link https://www.kpmguscareers.com/job-search; headless\
+    \ browser: 94 network requests)"
+  sources: []
+- name: Booz Allen Hamilton
+  domain: boozallen.com
+  careersUrl: https://careers.boozallen.com/
+  hqState: VA
+  industry: Consulting
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: at least 2000 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: bah.wd1.myworkdayjobs.com
+      site: BAH_Jobs
+      tenant: bah
+- name: Leidos
+  domain: leidos.com
+  careersUrl: https://careers.leidos.com/
+  hqState: VA
+  industry: Consulting
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://careers.leidos.com/;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: SAIC
+  domain: saic.com
+  careersUrl: https://jobs.saic.com/
+  hqState: VA
+  industry: Consulting
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://jobs.saic.com/;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: Cognizant
+  domain: cognizant.com
+  careersUrl: https://careers.cognizant.com/us-en/
+  hqState: NJ
+  industry: Consulting
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://careers.cognizant.com/us-en/;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: State Farm
+  domain: statefarm.com
+  careersUrl: https://jobs.statefarm.com/
+  hqState: IL
+  industry: Insurance
+  tier: WARM
+  platform: ICIMS
+  resolveStatus: ERROR
+  resolveDetail: "iCIMS source did not answer: robots.txt disallows /jobs/search"
+  sources: []
+- name: Progressive
+  domain: progressive.com
+  careersUrl: https://careers.progressive.com/
+  hqState: OH
+  industry: Insurance
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://careers.progressive.com/;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: Allstate
+  domain: allstate.com
+  careersUrl: https://www.allstate.jobs/
+  hqState: IL
+  industry: Insurance
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 385 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: allstate.wd5.myworkdayjobs.com
+      site: allstate_careers
+      tenant: allstate
+- name: Liberty Mutual
+  domain: libertymutual.com
+  careersUrl: https://jobs.libertymutualgroup.com/
+  hqState: MA
+  industry: Insurance
+  tier: WARM
+  platform: ICIMS
+  resolveStatus: ERROR
+  resolveDetail: "iCIMS source did not answer: robots.txt disallows /jobs/search"
+  sources: []
+- name: MetLife
+  domain: metlife.com
+  careersUrl: https://www.metlifecareers.com/en_US/ml
+  hqState: NY
+  industry: Insurance
+  tier: WARM
+  platform: AVATURE
+  resolveStatus: UNSUPPORTED
+  resolveDetail: Avature detected; no adapter yet
+  sources: []
+- name: Prudential
+  domain: prudential.com
+  careersUrl: https://jobs.prudential.com/
+  hqState: NJ
+  industry: Insurance
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 186 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: pru.wd5.myworkdayjobs.com
+      site: Careers
+      tenant: pru
+- name: Travelers
+  domain: travelers.com
+  careersUrl: https://careers.travelers.com/
+  hqState: NY
+  industry: Insurance
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 398 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: travelers.wd5.myworkdayjobs.com
+      site: External
+      tenant: travelers
+- name: USAA
+  domain: usaa.com
+  careersUrl: https://www.usaajobs.com/
+  hqState: TX
+  industry: Insurance
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 206 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: usaa.wd1.myworkdayjobs.com
+      site: USAAJOBSWD
+      tenant: usaa
+- name: Nationwide
+  domain: nationwide.com
+  careersUrl: https://www.nationwide.com/personal/about-us/careers/
+  hqState: OH
+  industry: Insurance
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: robots.txt disallows the careers page (robots.txt disallows the page)
+  sources: []
+- name: AT&T
+  domain: att.com
+  careersUrl: https://www.att.jobs/
+  hqState: TX
+  industry: Telecom
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: 1135 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: att.wd1.myworkdayjobs.com
+      site: ATTGeneral
+      tenant: att
+- name: Verizon
+  domain: verizon.com
+  careersUrl: https://mycareer.verizon.com/
+  hqState: NY
+  industry: Telecom
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: "blocked: the site refuses automated requests (HTTP 403 from https://mycareer.verizon.com/;\
+    \ headless browser: 18 network requests)"
+  sources: []
+- name: T-Mobile
+  domain: t-mobile.com
+  careersUrl: https://careers.t-mobile.com/
+  hqState: WA
+  industry: Telecom
+  tier: WARM
+  platform: WORKDAY
+  resolveStatus: RESOLVED
+  resolveDetail: "Workday: at least 2000 jobs"
+  sources:
+  - type: WORKDAY
+    config:
+      host: tmobile.wd1.myworkdayjobs.com
+      site: External
+      tenant: tmobile
+- name: Comcast
+  domain: comcast.com
+  careersUrl: https://jobs.comcast.com/
+  hqState: PA
+  industry: Telecom
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: robots.txt disallows the careers page (robots.txt disallows the page)
+  sources: []
+- name: Charter (Spectrum)
+  domain: spectrum.com
+  careersUrl: https://jobs.spectrum.com/
+  hqState: CT
+  industry: Telecom
+  tier: WARM
+  platform: null
+  resolveStatus: UNRESOLVED
+  resolveDetail: robots.txt disallows the careers page (robots.txt disallows the page)
+  sources: []
+- name: Lumen
+  domain: lumen.com
+  careersUrl: https://jobs.lumen.com/
+  hqState: LA
+  industry: Telecom
+  tier: WARM
+  platform: PHENOM
+  resolveStatus: UNSUPPORTED
+  resolveDetail: Phenom detected; no adapter yet
+  sources: []

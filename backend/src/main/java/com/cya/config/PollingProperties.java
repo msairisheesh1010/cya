@@ -31,10 +31,17 @@ public record PollingProperties(
         }
     }
 
-    /** @param hosts per-host override; key is a host, or ".example.com" for any subdomain */
-    public record RateLimit(double defaultPerSecond, int defaultBurst, Map<String, HostLimit> hosts) {
+    /**
+     * @param hosts     per-host limit; key is a host, or ".example.com" for each subdomain on its own (so every
+     *                  Workday tenant host gets this limit separately)
+     * @param platforms aggregate limit shared by every host under a suffix, e.g. ".myworkdayjobs.com": all
+     *                  tenants together. Applies on top of the per-host limit.
+     */
+    public record RateLimit(double defaultPerSecond, int defaultBurst, Map<String, HostLimit> hosts,
+                            Map<String, HostLimit> platforms) {
         public RateLimit {
             hosts = hosts == null ? Map.of() : Map.copyOf(hosts);
+            platforms = platforms == null ? Map.of() : Map.copyOf(platforms);
         }
     }
 

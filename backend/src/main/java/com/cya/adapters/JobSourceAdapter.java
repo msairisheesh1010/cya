@@ -18,4 +18,12 @@ public interface JobSourceAdapter {
     default String apiHost() {
         return null;
     }
+
+    /**
+     * Host one source calls. Per-tenant platforms (Workday, Oracle, iCIMS, ...) override this to read the
+     * tenant host from the source config; the rest share {@link #apiHost()}.
+     */
+    default String apiHost(com.fasterxml.jackson.databind.JsonNode config) {
+        return apiHost();
+    }
 }

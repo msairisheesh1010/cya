@@ -58,6 +58,11 @@ public class JobClassifier {
         return CODE_VERSION * 1_000_000 + it.version() * 1_000 + tagger.version();
     }
 
+    /** Title-only IT verdict (see {@link ItClassifier#titleVerdict}); decides whether a description is fetched. */
+    public ItClassifier.TitleVerdict titleVerdict(String title) {
+        return it.titleVerdict(TitleNormalizer.normalize(title == null ? "" : title));
+    }
+
     public Classification classify(Input in) {
         String title = in.title() == null ? "" : in.title();
         String normTitle = TitleNormalizer.normalize(title);

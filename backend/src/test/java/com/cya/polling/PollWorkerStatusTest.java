@@ -7,7 +7,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PollWorkerStatusTest {
 
-    private final PollWorker worker = new PollWorker(null, null, null, null, null, null, null, PollTimingTest.props(), null, null, null, false);
+    private final PollWorker worker = new PollWorker(null, null, null, null, null, null, null, PollTimingTest.props(), null, null, null, false,
+            null, null, null);
 
     @Test
     void transientErrorsDegradeAfterThreshold() {

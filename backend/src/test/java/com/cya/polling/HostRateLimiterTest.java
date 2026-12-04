@@ -15,10 +15,43 @@ class HostRateLimiterTest {
     private long slept = 0;
 
     private HostRateLimiter limiter(double perSecond, int burst, Map<String, HostLimit> hosts) {
-        return new HostRateLimiter(new PollingProperties.RateLimit(perSecond, burst, hosts), () -> now, nanos -> {
+        return new HostRateLimiter(new PollingProperties.RateLimit(perSecond, burst, hosts, Map.of()), () -> now, nanos -> {
             slept += nanos;
             now += nanos;
         });
+    }
+
+    private HostRateLimiter limiter(Map<String, HostLimit> hosts, Map<String, HostLimit> platforms) {
+        return new HostRateLimiter(new PollingProperties.RateLimit(10, 10, hosts, platforms), () -> now, nanos -> {
+            slept += nanos;
+            now += nanos;
+        });
+    }
+
+    @Test
+    void eachWorkdayTenantHasItsOwnBucketButAllShareThePlatformBucket() throws InterruptedException {
+        // per tenant host: 2/s burst 1; all *.myworkdayjobs.com together: 4/s burst 1
+        var l = limiter(Map.of(".myworkdayjobs.com", new HostLimit(2, 1)),
+                Map.of(".myworkdayjobs.com", new HostLimit(4, 1)));
+        l.acquire("capitalone.wd12.myworkdayjobs.com");
+        l.acquire("walmart.wd5.myworkdayjobs.com"); // own host bucket is free, platform bucket makes it wait 0.25s
+        assertThat(slept).isEqualTo(250_000_000L);
+        l.acquire("capitalone.wd12.myworkdayjobs.com"); // host bucket: 0.5s after its first grant (t=0)
+        assertThat(now).isEqualTo(500_000_000L);
+        assertThat(l.platformFor("target.wd5.myworkdayjobs.com")).isEqualTo(".myworkdayjobs.com");
+        assertThat(l.platformFor("boards-api.greenhouse.io")).isNull();
+        assertThat(l.stats()).containsKeys("capitalone.wd12.myworkdayjobs.com", "walmart.wd5.myworkdayjobs.com");
+        assertThat(l.platformStats()).containsOnlyKeys("*.myworkdayjobs.com");
+        assertThat(l.platformStats().get("*.myworkdayjobs.com").requests()).isEqualTo(3);
+    }
+
+    @Test
+    void hostsOutsideAnyPlatformOnlyUseTheirOwnBucket() throws InterruptedException {
+        var l = limiter(Map.of(), Map.of(".icims.com", new HostLimit(1, 1)));
+        l.acquire("api.lever.co");
+        l.acquire("api.lever.co");
+        assertThat(slept).isZero();
+        assertThat(l.platformStats()).isEmpty();
     }
 
     @Test

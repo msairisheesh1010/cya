@@ -40,14 +40,28 @@ public class JdkHttpFetcher implements HttpFetcher {
 
     @Override
     public HttpResult get(URI uri, Map<String, String> headers) throws IOException, InterruptedException {
+        return send(request(uri, headers).GET());
+    }
+
+    @Override
+    public HttpResult post(URI uri, Map<String, String> headers, String jsonBody)
+            throws IOException, InterruptedException {
+        var req = request(uri, headers).POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8));
+        if (!headers.containsKey("Content-Type")) req.header("Content-Type", "application/json");
+        return send(req);
+    }
+
+    private HttpRequest.Builder request(URI uri, Map<String, String> headers) {
         var req = HttpRequest.newBuilder(uri)
                 .timeout(props.requestTimeout())
                 .header("User-Agent", userAgent)
-                .header("Accept", "application/json, text/html;q=0.9, */*;q=0.8")
-                .header("Accept-Encoding", "gzip")
-                .GET();
+                .header("Accept-Encoding", "gzip");
+        if (!headers.containsKey("Accept")) req.header("Accept", "application/json, text/html;q=0.9, */*;q=0.8");
         headers.forEach(req::header);
+        return req;
+    }
 
+    private HttpResult send(HttpRequest.Builder req) throws IOException, InterruptedException {
         HttpResponse<InputStream> res = client.send(req.build(), HttpResponse.BodyHandlers.ofInputStream());
         byte[] bytes;
         try (InputStream in = res.body()) {
@@ -65,6 +79,6 @@ public class JdkHttpFetcher implements HttpFetcher {
         res.headers().map().forEach((k, v) -> {
             if (!v.isEmpty()) flat.put(k.toLowerCase(Locale.ROOT), v.getFirst());
         });
-        return new HttpResult(res.statusCode(), new String(bytes, StandardCharsets.UTF_8), flat);
+        return new HttpResult(res.statusCode(), new String(bytes, StandardCharsets.UTF_8), flat, res.uri());
     }
 }

@@ -13,8 +13,22 @@ public interface HttpFetcher {
 
     HttpResult get(URI uri, Map<String, String> headers) throws IOException, InterruptedException;
 
-    /** A fully-read response. Header names are lower-cased. */
-    record HttpResult(int status, String body, Map<String, String> headers) {
+    /** POST with a JSON body (Workday, Workable). Implementations that only serve GET fixtures may not support it. */
+    default HttpResult post(URI uri, Map<String, String> headers, String jsonBody)
+            throws IOException, InterruptedException {
+        throw new UnsupportedOperationException("POST not supported by " + getClass().getSimpleName());
+    }
+
+    /**
+     * A fully-read response. Header names are lower-cased.
+     *
+     * @param uri the URI that answered, after redirects (null when unknown, e.g. in fixtures)
+     */
+    record HttpResult(int status, String body, Map<String, String> headers, URI uri) {
+
+        public HttpResult(int status, String body, Map<String, String> headers) {
+            this(status, body, headers, null);
+        }
 
         public HttpResult {
             headers = headers == null ? Map.of() : Map.copyOf(headers);

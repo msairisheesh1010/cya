@@ -22,7 +22,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Upserts seed/companies.yml into the registry at startup. Idempotent: companies are keyed by domain,
+ * Upserts the seed files (seed/companies.yml, seed/enterprise.yml; {@code cya.seed.location} is a
+ * comma-separated list) into the registry at startup. Idempotent: companies are keyed by domain,
  * sources by source_key. Only static facts (name, URLs, config) are updated; runtime state such as
  * tier, validators, errors and status is never overwritten.
  */
@@ -35,24 +36,40 @@ public class SeedLoader implements ApplicationRunner {
 
     record SeedFile(List<SeedCompany> companies) {}
 
+    /**
+     * @param platform      what the fingerprinter detected (enterprise seed); kept for companies without a source
+     * @param resolveStatus RESOLVED / UNSUPPORTED / UNRESOLVED / ERROR from the last `./cya resolve`
+     * @param industry      documentation only
+     */
     record SeedCompany(String name, String domain, String careersUrl, String hqState, PollTier tier,
-                       List<SeedSource> sources) {}
+                       List<SeedSource> sources, String platform, String resolveStatus, String resolveDetail,
+                       String industry) {}
 
     record SeedSource(SourceType type, JsonNode config) {}
 
     private final JdbcClient jdbc;
     private final ObjectMapper json;
-    private final Resource seed;
+    private final Resource[] seeds;
 
-    public SeedLoader(JdbcClient jdbc, ObjectMapper json, @Value("${cya.seed.location}") Resource seed) {
+    public SeedLoader(JdbcClient jdbc, ObjectMapper json, @Value("${cya.seed.location}") Resource[] seeds) {
         this.jdbc = jdbc;
         this.json = json;
-        this.seed = seed;
+        this.seeds = seeds;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws IOException {
+        for (Resource seed : seeds) {
+            if (!seed.exists()) {
+                log.warn("seed file missing: {}", seed.getDescription());
+                continue;
+            }
+            load(seed);
+        }
+    }
+
+    private void load(Resource seed) throws IOException {
         SeedFile file;
         try (InputStream in = seed.getInputStream()) {
             file = new ObjectMapper(new YAMLFactory()).findAndRegisterModules().readValue(in, SeedFile.class);
@@ -62,17 +79,25 @@ public class SeedLoader implements ApplicationRunner {
         int sources = 0;
         for (SeedCompany c : file.companies()) {
             long companyId = jdbc.sql("""
-                            INSERT INTO companies (name, domain, careers_url, hq_state)
-                            VALUES (:name, :domain, :careersUrl, :hqState)
+                            INSERT INTO companies (name, domain, careers_url, hq_state, detected_platform,
+                                                   resolve_status, resolve_detail, resolved_at)
+                            VALUES (:name, :domain, :careersUrl, :hqState, :platform, :status, :detail,
+                                    CASE WHEN CAST(:status AS TEXT) IS NULL THEN NULL ELSE now() END)
                             ON CONFLICT (domain) DO UPDATE SET name = EXCLUDED.name,
-                                careers_url = EXCLUDED.careers_url, hq_state = EXCLUDED.hq_state
+                                careers_url = EXCLUDED.careers_url, hq_state = EXCLUDED.hq_state,
+                                detected_platform = COALESCE(EXCLUDED.detected_platform, companies.detected_platform),
+                                resolve_status = COALESCE(EXCLUDED.resolve_status, companies.resolve_status),
+                                resolve_detail = COALESCE(EXCLUDED.resolve_detail, companies.resolve_detail),
+                                resolved_at = COALESCE(companies.resolved_at, EXCLUDED.resolved_at)
                             RETURNING id
                             """)
                     .param("name", c.name()).param("domain", c.domain().toLowerCase(Locale.ROOT))
                     .param("careersUrl", c.careersUrl()).param("hqState", c.hqState())
+                    .param("platform", c.platform()).param("status", c.resolveStatus())
+                    .param("detail", c.resolveDetail())
                     .query(Long.class).single();
 
-            for (SeedSource s : c.sources()) {
+            for (SeedSource s : c.sources() == null ? List.<SeedSource>of() : c.sources()) {
                 jdbc.sql("""
                                 INSERT INTO company_sources (company_id, source_key, source_type, config, poll_tier)
                                 VALUES (:companyId, :key, :type, CAST(:config AS jsonb), :tier)
@@ -86,13 +111,13 @@ public class SeedLoader implements ApplicationRunner {
                 sources++;
             }
         }
-        log.info("seed loaded companies={} sources={}", file.companies().size(), sources);
+        log.info("seed loaded file={} companies={} sources={}", seed.getFilename(), file.companies().size(), sources);
     }
 
-    /** e.g. greenhouse:stripe — the type plus the config's first value (board token / site / board name). */
+    /** e.g. greenhouse:stripe, workday:capitalone/capital_one ({@link SourceKeys}). */
     static String sourceKey(SeedSource s) {
-        String id = s.config().properties().stream().findFirst()
-                .map(e -> e.getValue().asText()).orElse("default");
-        return s.type().name().toLowerCase(Locale.ROOT) + ":" + id.toLowerCase(Locale.ROOT);
+        var config = new java.util.LinkedHashMap<String, String>();
+        s.config().properties().forEach(e -> config.put(e.getKey(), e.getValue().asText()));
+        return SourceKeys.of(s.type(), config);
     }
 }

@@ -54,7 +54,7 @@ class CommonCrawlClientTest {
     private CommonCrawlClient client(ScriptedHttp http) {
         var limiter = new HostRateLimiter(new PollingProperties(false, Duration.ofSeconds(5), 4, Duration.ofMinutes(10),
                 null, 0.2, Duration.ofMinutes(1), Duration.ofHours(1), 3, 3,
-                new PollingProperties.RateLimit(1000, 1000, Map.of())));
+                new PollingProperties.RateLimit(1000, 1000, Map.of(), Map.of())));
         return new CommonCrawlClient(http, limiter, props, new ObjectMapper(), sleeps::add);
     }
 

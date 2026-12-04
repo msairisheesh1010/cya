@@ -2,6 +2,7 @@ package com.cya.api;
 
 import com.cya.events.SseHub;
 import com.cya.pipeline.classify.JobClassifier;
+import com.cya.polling.HostRateLimiter;
 import com.cya.polling.LoadProjection;
 import com.cya.search.JobIndex;
 import com.cya.search.MeiliHttp;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Operator views: the source registry and system stats. (POST /api/admin/companies comes later.) */
+/** Operator views: the source registry and system stats.  */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
@@ -32,16 +33,21 @@ public class AdminController {
     public record Stats(Instant time, int classifierVersion, Map<String, Long> companies,
                         Map<String, Map<String, Long>> sourcesByTypeAndStatus, Map<String, Long> sourcesByTier,
                         Map<String, Long> jobs, Map<String, Long> newItJobs, Map<String, Object> pollsLastHour,
-                        Map<String, Object> search, List<LoadProjection.HostLoad> projectedLoad) {}
+                        Map<String, Object> search, List<LoadProjection.HostLoad> projectedLoad,
+                        List<LoadProjection.HostLoad> projectedPlatformLoad,
+                        Map<String, HostRateLimiter.HostStats> measuredLoad,
+                        Map<String, HostRateLimiter.HostStats> measuredPlatformLoad) {}
 
     private final JdbcClient jdbc;
     private final LoadProjection load;
     private final MeiliHttp meili;
     private final SseHub sse;
     private final JobClassifier classifier;
+    private final HostRateLimiter rateLimiter;
 
     public AdminController(JdbcClient jdbc, LoadProjection load, MeiliHttp meili, SseHub sse,
-                           JobClassifier classifier) {
+                           JobClassifier classifier, HostRateLimiter rateLimiter) {
+        this.rateLimiter = rateLimiter;
         this.jdbc = jdbc;
         this.load = load;
         this.meili = meili;
@@ -165,8 +171,10 @@ public class AdminController {
             search.put("available", false);
         }
 
+        var projection = load.projectAll();
         return new Stats(Instant.now(), classifier.version(), companies, byTypeStatus, byTier, jobs, newIt, polls,
-                search, new ArrayList<>(load.project()));
+                search, new ArrayList<>(projection.hosts()), new ArrayList<>(projection.platforms()),
+                rateLimiter.stats(), rateLimiter.platformStats());
     }
 
     private long count(String sql) {

@@ -22,6 +22,8 @@ import java.util.List;
  *   <li>{@code poll-once [--dry-run] [--company=x] [--type=GREENHOUSE]} — poll every source once, print a
  *       summary and exit (no web server)</li>
  *   <li>{@code discover ...} — find Greenhouse/Lever/Ashby boards via Common Crawl (DiscoverCommand)</li>
+ *   <li>{@code resolve ...} — fingerprint careers URLs of large employers, register, baseline-poll, report
+ *       (ResolveCommand)</li>
  *   <li>{@code classify [--all] [--report]} — classify stored jobs, print the breakdown</li>
  *   <li>{@code reindex} — rebuild the Meilisearch index from Postgres (zero downtime swap)</li>
  * </ul>
@@ -50,6 +52,9 @@ public class CyaApplication {
                             "--logging.level.com.cya.discovery=INFO",          // progress lines
                             "--logging.level.com.cya.polling.PollWorker=WARN"), // thousands of sync polls
                     ctx -> ctx.getBean(DiscoverCommand.class).run(args));
+            case "resolve" -> cli(app, springArgs, args, List.of(
+                            "--logging.level.com.cya.polling.PollWorker=WARN"),
+                    ctx -> ctx.getBean(com.cya.discovery.ResolveCommand.class).run(args));
             case "classify" -> cli(app, springArgs, args, List.of(
                             "--logging.level.com.cya.pipeline.ClassifyCommand=INFO"),
                     ctx -> ctx.getBean(ClassifyCommand.class).run(args));
@@ -58,7 +63,7 @@ public class CyaApplication {
                     ctx -> ctx.getBean(ReindexCommand.class).run(args));
             default -> {
                 System.err.println("Unknown command '" + command
-                        + "'. Use: run | poll-once [--dry-run] | discover | classify | reindex");
+                        + "'. Use: run | poll-once [--dry-run] | discover | resolve | classify | reindex");
                 System.exit(2);
             }
         }

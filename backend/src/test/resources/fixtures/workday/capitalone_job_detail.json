@@ -1,0 +1,41 @@
+{
+ "jobPostingInfo": {
+  "id": "7f64cde077381001c1feefcb917a0002",
+  "title": "Full Stack Engineer 4 (AWS, Java, Python, Go)",
+  "jobDescription": "Full Stack Engineer 4 (AWS, Java, Python, Go)<p style=\"text-align:inherit\"></p><p style=\"text-align:inherit\"></p><p><span style=\"color:#000000\"><span>Do you love building and pioneering in the technology space? Do you enjoy solving complex business problems in a fast-paced, collaborative, inclusive and iterative delivery environment? At Capital One, you&#39;ll be part of a big group of makers, breakers, doers and disruptors who solve real problems and meet real customer needs. We are seeking <b>Full-stack Software Engineers</b> who are passionate about leveraging cutting-edge open source frameworks and emerging technologies. In this role, you’ll be at the forefront of driving a major transformation across Capital One.</span></span></p><br /><p><span style=\"color:#000000\"><span><b>What You’ll Do: </b></span></span></p><ul><li style=\"color:#000000 !important\"><span style=\"color:#000000\"><span>Lead a portfolio of diverse technology projects and a team of developers with deep experience in distributed microservices, and full stack systems to create solutions that help meet regulatory needs for the company</span></span></li><li style=\"color:#000000 !important\"><span style=\"color:#000000\"><span>Share your passion for staying on top of tech trends, experimenting with and learning new technologies, participating in internal &amp; external technology communities, mentoring other members of the engineering community</span></span></li><li style=\"color:#000000 !important\"><span style=\"co",
+  "location": "Richmond, VA",
+  "additionalLocations": [
+   "McLean, VA"
+  ],
+  "postedOn": "Posted Today",
+  "startDate": "2026-12-03",
+  "timeType": "Full time",
+  "jobReqId": "R1006765",
+  "jobPostingId": "Full-Stack-Engineer-4--AWS--Java--Python--Go-_R1006765-2",
+  "jobPostingSiteId": "Capital_One",
+  "country": {
+   "descriptor": "United States of America",
+   "id": "bc33aa3152ec42d4995f4791a106ed09"
+  },
+  "canApply": true,
+  "posted": true,
+  "includeResumeParsing": true,
+  "jobRequisitionLocation": {
+   "descriptor": "Richmond, VA",
+   "country": {
+    "descriptor": "United States of America",
+    "id": "bc33aa3152ec42d4995f4791a106ed09",
+    "alpha2Code": "US"
+   }
+  },
+  "externalUrl": "https://capitalone.wd12.myworkdayjobs.com/Capital_One/job/Richmond-VA/Full-Stack-Engineer-4--AWS--Java--Python--Go-_R1006765-2",
+  "questionnaireId": "664cca01c9341001a3ca5555d75f0000",
+  "secondaryQuestionnaireId": "bfd0ab5d884810015f8f43e53a4a0000"
+ },
+ "hiringOrganization": {
+  "name": "",
+  "url": ""
+ },
+ "similarJobs": [],
+ "userAuthenticated": false
+}

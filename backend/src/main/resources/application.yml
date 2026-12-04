@@ -45,7 +45,8 @@ cya:
     enabled: ${CYA_DEV_ENABLED:false}
   seed:
     enabled: true
-    location: classpath:seed/companies.yml
+    # Comma-separated; enterprise.yml is written by `./cya resolve --write`.
+    location: classpath:seed/companies.yml,classpath:seed/enterprise.yml
   http:
     connect-timeout: 5s
     request-timeout: 15s
@@ -59,7 +60,9 @@ cya:
     enabled: ${CYA_POLLING_ENABLED:false}
     tick-interval: 5s
     max-concurrent: 64
-    lease: 10m
+    # A claimed source is not re-claimed for this long. Must exceed the longest poll: a Workday full sync of a
+    # large tenant takes 15–80 min (CVS ~75 min at 1 req/s), and a second claim would poll it twice at once.
+    lease: 2h
     tiers:
       hot: 5m
       warm: 30m
@@ -83,8 +86,34 @@ cya:
       # Per-host overrides; a key starting with "." matches any subdomain. Brackets keep the dots in the key.
       hosts:
         "[index.commoncrawl.org]": { per-second: 0.5, burst: 1 }   # shared public service: be gentle
+        # Per-tenant limits: every company has its own host under these suffixes.
+        "[.myworkdayjobs.com]": { per-second: 1.0, burst: 2 }
+        "[.icims.com]": { per-second: 0.5, burst: 1 }            # HTML pages: slower than JSON APIs
+        "[.oraclecloud.com]": { per-second: 1.0, burst: 2 }
+        "[.bamboohr.com]": { per-second: 1.0, burst: 2 }
+        # Single shared hosts.
+        "[api.smartrecruiters.com]": { per-second: 2.0, burst: 2 }
+        "[jobs.jobvite.com]": { per-second: 1.0, burst: 2 }
+        "[apply.workable.com]": { per-second: 1.0, burst: 2 }
+      # Aggregate limits per platform, on top of the per-tenant ones: all tenants of a platform run on
+      # shared infrastructure, so many tenants at 1 req/s each must not add up to a flood.
+      # SuccessFactors career sites sit on company domains (no shared suffix), so only per-host limits apply.
+      platforms:
+        "[.myworkdayjobs.com]": { per-second: 5.0, burst: 5 }
+        "[.icims.com]": { per-second: 2.0, burst: 2 }
+        "[.oraclecloud.com]": { per-second: 4.0, burst: 4 }
+        "[.bamboohr.com]": { per-second: 2.0, burst: 2 }
+    details:
+      # Detail requests per poll for the baseline backlog (jobs stored without a description). New postings
+      # after the baseline, and jobs whose list fields changed, always get their detail and don't count.
+      backlog-per-poll: 200
+      # How often a regular poll reads every list page even when the adapter could stop early (Oracle),
+      # so closed jobs are noticed.
+      full-sync-interval: 24h
 
   discovery:
+    # Headless-browser fallback of the platform fingerprinter (adding companies only; never used by polls).
+    browser-fallback: true
     index-base: https://index.commoncrawl.org
     crawls: 4                    # newest N Common Crawl crawls to read
     request-timeout: 90s         # index pages are slow (5-15s, sometimes much more)

@@ -13,10 +13,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PollTimingTest {
 
     static PollingProperties props() {
+        return props(new PollingProperties.RateLimit(2, 2, Map.of(), Map.of()));
+    }
+
+    static PollingProperties props(PollingProperties.RateLimit rateLimit) {
         return new PollingProperties(true, Duration.ofSeconds(5), 8, Duration.ofMinutes(10),
                 new PollingProperties.Tiers(Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofHours(6)),
-                0.2, Duration.ofMinutes(1), Duration.ofHours(6), 3, 3,
-                new PollingProperties.RateLimit(2, 2, Map.of()));
+                0.2, Duration.ofMinutes(1), Duration.ofHours(6), 3, 3, rateLimit);
     }
 
     private final Instant now = Instant.parse("2026-01-01T00:00:00Z");

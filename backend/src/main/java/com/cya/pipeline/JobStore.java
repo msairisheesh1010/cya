@@ -34,8 +34,15 @@ public class JobStore {
     /** A job absent from this many consecutive complete polls is marked closed. */
     public static final int CLOSE_AFTER_MISSING_POLLS = 3;
 
-    record Existing(String contentHash, boolean closed, String locationConfidence, Integer classifierVersion,
-                    Map<String, String> sourceHints) {}
+    /**
+     * @param listHash       hash of the list-level fields when last stored (null for rows from before Phase 5)
+     * @param hasDescription a description is stored, so a list-only poll must not drop it
+     */
+    public record Existing(String contentHash, boolean closed, String locationConfidence, Integer classifierVersion,
+                           Map<String, String> sourceHints, String listHash, boolean hasDescription) {}
+
+    /** What a list-only poll reuses from the stored row: the description and the detail-only hints. */
+    public record Stored(String descriptionText, Map<String, String> sourceHints) {}
 
     private static final TypeReference<TreeMap<String, String>> HINTS = new TypeReference<>() {};
 
@@ -64,13 +71,28 @@ public class JobStore {
         var map = new HashMap<String, Existing>();
         jdbc.sql("""
                         SELECT external_id, content_hash, closed_at IS NOT NULL AS closed, location_confidence,
-                               classifier_version, source_hints::text
+                               classifier_version, source_hints::text, list_hash, description_text IS NOT NULL
                         FROM jobs WHERE source_id = ?
                         """)
                 .param(sourceId)
                 .query(rs -> {
                     map.put(rs.getString(1), new Existing(rs.getString(2), rs.getBoolean(3), rs.getString(4),
-                            (Integer) rs.getObject(5), readHints(rs.getString(6))));
+                            (Integer) rs.getObject(5), readHints(rs.getString(6)), rs.getString(7), rs.getBoolean(8)));
+                });
+        return map;
+    }
+
+    /** Stored description and hints of some jobs of a source (only those that have a description). */
+    public Map<String, Stored> stored(long sourceId, Collection<String> externalIds) {
+        var map = new HashMap<String, Stored>();
+        if (externalIds.isEmpty()) return map;
+        jdbc.sql("""
+                        SELECT external_id, description_text, source_hints::text FROM jobs
+                        WHERE source_id = ? AND external_id = ANY(?) AND description_text IS NOT NULL
+                        """)
+                .params(sourceId, array(externalIds))
+                .query(rs -> {
+                    map.put(rs.getString(1), new Stored(rs.getString(2), readHints(rs.getString(3))));
                 });
         return map;
     }
@@ -85,7 +107,19 @@ public class JobStore {
     @Transactional
     public SaveResult save(long companyId, long sourceId, List<NormalizedJob> jobs, Collection<String> listedIds,
                            boolean complete, boolean baseline, int classifierVersion) {
-        Map<String, Existing> existing = existing(sourceId);
+        return save(companyId, sourceId, jobs, listedIds, complete, baseline, classifierVersion, existing(sourceId),
+                java.util.Set.of());
+    }
+
+    /**
+     * @param existing  {@link #existing} read by the caller at the start of this poll
+     * @param touchOnly stored jobs that came without their detail and whose list fields are unchanged: only
+     *                  marked as seen (they are not classified, so they must not be written)
+     */
+    @Transactional
+    public SaveResult save(long companyId, long sourceId, List<NormalizedJob> jobs, Collection<String> listedIds,
+                           boolean complete, boolean baseline, int classifierVersion, Map<String, Existing> existing,
+                           java.util.Set<String> touchOnly) {
         var toInsert = new ArrayList<NormalizedJob>();
         var toUpdate = new ArrayList<NormalizedJob>();
         var toTouch = new ArrayList<String>();
@@ -94,7 +128,10 @@ public class JobStore {
         for (NormalizedJob j : jobs) {
             Existing e = existing.get(j.externalId());
             if (e == null) toInsert.add(j);
-            else {
+            else if (touchOnly.contains(j.externalId())) {
+                if (e.closed()) reopened++;
+                toTouch.add(j.externalId());
+            } else {
                 if (e.closed()) reopened++;
                 // Derived data that differs from a fresh run (a backfilled guess, a parser or rules change, hints
                 // we did not store before) counts as a change, so stored rows converge on the current logic.
@@ -143,10 +180,10 @@ public class JobStore {
             url, url_hash, title, description_text, location_raw, city, state, country, posted_at, content_hash,
             location_confidence, source_hints, is_it, category, subcategory, level, tech_tags, work_mode,
             employment_type, sponsorship, salary_min, salary_max, salary_currency, salary_period, salary_min_annual,
-            salary_max_annual, classifier_version, classifier_rule""";
+            salary_max_annual, classifier_version, classifier_rule, list_hash""";
     private static final String DATA_PLACEHOLDERS =
-            "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?";
-    private static final int DATA_COUNT = 28;
+            "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?";
+    private static final int DATA_COUNT = 29;
     /** "url = ?, url_hash = ?, ..., source_hints = ?::jsonb, ..." for UPDATE. */
     private static final String DATA_SET = java.util.Arrays.stream(DATA_COLUMNS.split(","))
             .map(String::strip)
@@ -220,7 +257,8 @@ public class JobStore {
         ps.setBigDecimal(i++, salary == null ? null : salary.minAnnual());
         ps.setBigDecimal(i++, salary == null ? null : salary.maxAnnual());
         ps.setInt(i++, version);
-        ps.setString(i, c.rule());
+        ps.setString(i++, c.rule());
+        ps.setString(i, j.listHash());
     }
 
     private Map<String, String> readHints(String text) {

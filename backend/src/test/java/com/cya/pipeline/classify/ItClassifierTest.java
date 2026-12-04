@@ -79,6 +79,7 @@ class ItClassifierTest {
             Manager, Identity & Access Management                     | Cybersecurity        | IAM
             GRC Manager                                               | Cybersecurity        | GRC
             Security Engineer                                         | Cybersecurity        | General
+            Information Security Specialist                           | Cybersecurity        | GRC
             Deputy CISO                                               | Cybersecurity        | General
             Senior Security Auditor                                   | Cybersecurity        | General
             SDET                                                      | QA/Test              | SDET/Automation
@@ -161,6 +162,9 @@ class ItClassifierTest {
             Delivery Driver
             HVAC Technician
             Workplace Front End Coordinator
+            Target Security Specialist
+            Executive Team Leader Service & Engagement (Assistant Manager Front End)
+            Front End Supervisor
             AWS Alliance Manager
             Security Officer
             Workplace Program Manager

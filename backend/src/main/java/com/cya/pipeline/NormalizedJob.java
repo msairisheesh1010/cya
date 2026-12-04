@@ -11,6 +11,8 @@ import java.util.Map;
  * @param locationRemote the location parser saw "Remote" (an input to work-mode detection)
  * @param sourceHints    structured fields the ATS gave (RawJob.Extra keys: work mode, salary, employment
  *                       type, country...). Stored with the job so classification can be re-run from the DB.
+ * @param listHash       hash of the list-level fields only (see RawJob.Extra.LIST_SIGNATURE)
+ * @param detailPending  the adapter skipped this job's detail request: description and detail fields missing
  * @param classification set by the pipeline after normalizing; null until then
  */
 public record NormalizedJob(
@@ -29,6 +31,8 @@ public record NormalizedJob(
         Map<String, String> sourceHints,
         Instant postedAt,
         String contentHash,
+        String listHash,
+        boolean detailPending,
         Classification classification) {
 
     public enum WorkMode { REMOTE, HYBRID, ONSITE, UNKNOWN }
@@ -39,7 +43,7 @@ public record NormalizedJob(
 
     public NormalizedJob withClassification(Classification c) {
         return new NormalizedJob(externalId, title, url, urlHash, descriptionText, locationRaw, city, state, country, us,
-                locationConfidence, locationRemote, sourceHints, postedAt, contentHash, c);
+                locationConfidence, locationRemote, sourceHints, postedAt, contentHash, listHash, detailPending, c);
     }
 
     /** UNKNOWN until classified. */

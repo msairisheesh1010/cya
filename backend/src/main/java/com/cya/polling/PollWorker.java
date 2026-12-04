@@ -6,7 +6,12 @@ import com.cya.adapters.FetchResult;
 import com.cya.adapters.HttpFetcher;
 import com.cya.config.PollingProperties;
 import com.cya.events.NewJobPublisher;
+import com.cya.pipeline.DetailPlanner;
 import com.cya.pipeline.JobPipeline;
+import com.cya.pipeline.JobStore;
+import com.cya.pipeline.classify.JobClassifier;
+import com.cya.config.DetailProperties;
+import java.util.Map;
 import com.cya.registry.CompanySource;
 import com.cya.registry.SourceRepository;
 import com.cya.registry.SourceStatus;
@@ -41,11 +46,19 @@ public class PollWorker {
     private final SearchSync searchSync;
     private final NewJobPublisher newJobs;
     private final boolean searchSyncEnabled;
+    private final JobClassifier classifier;
+    private final DetailProperties details;
+    private final ItScopeLearner scopeLearner;
+
+    /** BASELINE (first sync), FULL (daily full list), SCOPED (IT job families only), REGULAR (whole list). */
+    enum Kind { BASELINE, FULL, SCOPED, REGULAR }
 
     public PollWorker(AdapterRegistry adapters, HttpFetcher http, HostRateLimiter rateLimiter, JobPipeline pipeline,
                       SourceRepository sources, PollRunRepository runs, PollTiming timing, PollingProperties props,
                       TierManager tiers, SearchSync searchSync, NewJobPublisher newJobs,
-                      @Value("${cya.search.sync-enabled:true}") boolean searchSyncEnabled) {
+                      @Value("${cya.search.sync-enabled:true}") boolean searchSyncEnabled,
+                      JobClassifier classifier, DetailProperties details, ItScopeLearner scopeLearner) {
+        this.scopeLearner = scopeLearner;
         this.adapters = adapters;
         this.http = http;
         this.rateLimiter = rateLimiter;
@@ -58,6 +71,8 @@ public class PollWorker {
         this.searchSync = searchSync;
         this.newJobs = newJobs;
         this.searchSyncEnabled = searchSyncEnabled;
+        this.classifier = classifier;
+        this.details = details;
     }
 
     /**
@@ -67,55 +82,88 @@ public class PollWorker {
     public PollOutcome poll(CompanySource source, boolean dryRun) {
         Instant started = Instant.now();
         long t0 = System.nanoTime();
+        // Every request an adapter makes waits for its host's (and platform's) token bucket, and is counted.
+        var http = new RateLimitedHttp(this.http, rateLimiter);
         FetchResult result;
+        Map<String, JobStore.Existing> existing = Map.of();
+        DetailPlanner planner = null;
+        boolean fullSync = true;
+        Kind kind = Kind.REGULAR;
         try {
             var adapter = adapters.find(source.type())
                     .orElseThrow(() -> new IllegalStateException("no adapter for " + source.type()));
-            // Every request an adapter makes waits for its host's token bucket.
-            HttpFetcher limited = (uri, headers) -> {
-                rateLimiter.acquire(uri.getHost());
-                return http.get(uri, headers);
-            };
-            result = adapter.fetch(source, new FetchContext(limited, !dryRun));
+            existing = pipeline.existing(source.id());
+            planner = new DetailPlanner(existing, source.neverSynced(), classifier, details.backlogPerPoll());
+            fullSync = dryRun || fullSyncDue(source);
+            // Regular polls are restricted to the IT families; full syncs read all of them, with the scope as a hint.
+            FetchContext.Scope scope = null;
+            var stored = sources.itScope(source.id());
+            var ids = ItScopeLearner.itIds(stored);
+            if (!ids.isEmpty()) scope = new FetchContext.Scope(stored.path("facet").asText(), ids);
+            kind = source.neverSynced() ? Kind.BASELINE : fullSync ? Kind.FULL : scope != null ? Kind.SCOPED : Kind.REGULAR;
+            result = adapter.fetch(source, new FetchContext(http, !dryRun, true, planner, fullSync, scope));
         } catch (IllegalArgumentException e) {
             result = new FetchResult.Failure("bad source config: " + e.getMessage(), false, null, null);
         } catch (RuntimeException e) {
             result = new FetchResult.Failure(e.toString(), true, null, null);
         }
-
+        var poll = new PollContext(started, t0, dryRun, http, existing, kind);
         PollOutcome outcome;
         try {
             outcome = switch (result) {
-                case FetchResult.NotModified nm -> notModified(source, started, t0, dryRun);
-                case FetchResult.Success s -> success(source, s, started, t0, dryRun);
-                case FetchResult.Failure f -> failure(source, f, started, t0, dryRun);
+                case FetchResult.NotModified nm -> notModified(source, poll);
+                case FetchResult.Success s -> success(source, s, poll);
+                case FetchResult.Failure f -> failure(source, f, poll);
             };
         } catch (RuntimeException e) {
             // Pipeline/DB problem: treat as a transient failure of this poll.
-            outcome = failure(source, new FetchResult.Failure("pipeline: " + e, true, null, null), started, t0, dryRun);
+            outcome = failure(source, new FetchResult.Failure("pipeline: " + e, true, null, null), poll);
         }
+        if (planner != null) outcome = outcome.withDetails(planner.counts());
         log(outcome);
         return outcome;
     }
 
-    private PollOutcome notModified(CompanySource s, Instant started, long t0, boolean dryRun) {
-        long ms = elapsedMs(t0);
-        if (!dryRun) {
+    /** One poll's bookkeeping, passed to the outcome handlers. */
+    private record PollContext(Instant started, long t0, boolean dryRun, RateLimitedHttp http,
+                               Map<String, JobStore.Existing> existing, Kind kind) {}
+
+    /** First sync, or the last complete list is older than the full-sync interval. */
+    private boolean fullSyncDue(CompanySource s) {
+        if (s.neverSynced()) return true;
+        Instant last = sources.lastFullSync(s.id());
+        return last == null || last.isBefore(Instant.now().minus(details.fullSyncInterval()));
+    }
+
+    private PollOutcome notModified(CompanySource s, PollContext c) {
+        long ms = elapsedMs(c.t0());
+        if (!c.dryRun()) {
             sources.markSuccess(s.id(), s.etag(), s.lastModified(), null, null,
                     timing.nextAfterSuccess(s.tier(), Instant.now()));
-            runs.record(s.id(), started, ms, PollOutcome.Kind.NOT_MODIFIED, 304, s.lastJobCount(), 0, 0, null);
+            runs.record(s.id(), c.started(), ms, PollOutcome.Kind.NOT_MODIFIED, 304, s.lastJobCount(), 0, 0, null,
+                    c.http().requests(), c.kind().name());
         }
         return new PollOutcome(s, PollOutcome.Kind.NOT_MODIFIED, 304, ms, null, null);
     }
 
-    private PollOutcome success(CompanySource s, FetchResult.Success r, Instant started, long t0, boolean dryRun) {
-        JobPipeline.Result p = pipeline.process(s, r.jobs(), r.complete(), dryRun);
-        long ms = elapsedMs(t0);
-        if (!dryRun) {
+    private PollOutcome success(CompanySource s, FetchResult.Success r, PollContext c) {
+        JobPipeline.Result p = pipeline.process(s, r.jobs(), r.complete(), c.dryRun(), c.existing());
+        long ms = elapsedMs(c.t0());
+        if (!c.dryRun()) {
             sources.markSuccess(s.id(), r.etag(), r.lastModified(), p.snapshotHash(), p.listed(),
                     timing.nextAfterSuccess(s.tier(), Instant.now()));
-            runs.record(s.id(), started, ms, PollOutcome.Kind.SUCCESS, r.httpStatus(), p.listed(), p.newJobs(),
-                    p.closed(), null);
+            // A full-sync attempt counts even if it came back incomplete (a capped slice, a failed deep page):
+            // otherwise a tenant that never reads perfectly would do a full sync on every poll.
+            boolean fullAttempt = c.kind() == Kind.BASELINE || c.kind() == Kind.FULL;
+            if (r.complete() || fullAttempt) sources.markFullSync(s.id());
+            runs.record(s.id(), c.started(), ms, PollOutcome.Kind.SUCCESS, r.httpStatus(), p.listed(), p.newJobs(),
+                    p.closed(), null, c.http().requests(), c.kind().name());
+            // A full sync read every job family: re-learn which ones hold IT jobs (and re-tier: the scope
+            // decides how much a HOT/WARM poll costs).
+            if (fullAttempt && scopeLearner != null) {
+                scopeLearner.learn(s, r.jobs(), r.complete());
+                if (!s.neverSynced()) tiers.retierSource(s.id());
+            }
             // First sync done: we now know how many US jobs the board has, so tier it right away
             // (a discovered COLD board with many US jobs should not wait 6h for its next poll).
             if (s.neverSynced()) tiers.retierSource(s.id());
@@ -129,14 +177,15 @@ public class PollWorker {
         return new PollOutcome(s, PollOutcome.Kind.SUCCESS, r.httpStatus(), ms, p, null);
     }
 
-    private PollOutcome failure(CompanySource s, FetchResult.Failure f, Instant started, long t0, boolean dryRun) {
-        long ms = elapsedMs(t0);
-        if (!dryRun) {
+    private PollOutcome failure(CompanySource s, FetchResult.Failure f, PollContext c) {
+        long ms = elapsedMs(c.t0());
+        if (!c.dryRun()) {
             int errors = s.consecutiveErrors() + 1;
             SourceStatus status = statusAfterFailure(s.status(), errors, f.retryable());
             Instant next = timing.nextAfterFailure(errors, f.retryAfter(), Instant.now());
             sources.markFailure(s.id(), errors, status, f.reason(), next);
-            runs.record(s.id(), started, ms, PollOutcome.Kind.FAILURE, f.httpStatus(), null, 0, 0, f.reason());
+            runs.record(s.id(), c.started(), ms, PollOutcome.Kind.FAILURE, f.httpStatus(), null, 0, 0, f.reason(),
+                    c.http().requests(), c.kind().name());
         }
         return new PollOutcome(s, PollOutcome.Kind.FAILURE, f.httpStatus(), ms, null, f.reason());
     }
@@ -162,6 +211,11 @@ public class PollWorker {
                             + "baseline={} updated={} closed={}",
                     o.source().sourceKey(), o.source().companyName(), o.durationMs(), p.listed(), p.usJobs(),
                     p.newJobs(), p.baselineJobs(), p.updated(), p.closed());
+            var d = o.details();
+            if (d != null && d.fresh() + d.changed() + d.backlog() + d.deferred() > 0) {
+                log.info("poll details source={} fresh={} changed={} backlog={} deferred={} skippedNotIt={}",
+                        o.source().sourceKey(), d.fresh(), d.changed(), d.backlog(), d.deferred(), d.skippedNotIt());
+            }
         }
     }
 

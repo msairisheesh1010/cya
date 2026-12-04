@@ -83,6 +83,116 @@ Steps:
 Progress is stored in `discovery_pages` and `discovered_boards`, so re-running is idempotent and
 resumes after a crash or Ctrl-C. Boards already in the seed are linked, not duplicated.
 
+## Enterprise platforms (Workday, iCIMS, Oracle, SuccessFactors, ...)
+### Add a company by careers URL
+Open **http://localhost:5173/admin** (gear icon in the header), paste any careers page and press **Detect**,
+then **Add and start polling**. Or use the API:
+```bash
+curl -s "localhost:8081/api/admin/companies/resolve?url=https://www.capitalonecareers.com/"   # dry run
+curl -s -XPOST localhost:8081/api/admin/companies -H 'Content-Type: application/json' \
+     -d '{"careersUrl":"https://www.capitalonecareers.com/","name":"Capital One"}'
+# 201 created · 200 already registered · 422 platform without an adapter / nothing found (still recorded)
+curl -s localhost:8081/api/admin/companies?status=UNSUPPORTED                                  # Phase 6 candidates
+```
+The **PlatformFingerprinter** checks, in order:
+1. The URL itself. A pasted `*.myworkdayjobs.com` link is conclusive, so no request is made.
+2. The page after redirects: iframes, script and stylesheet sources, links, forms, inline config, and
+   platform markers.
+3. Up to two "Search jobs" links on the same site.
+4. A headless Chromium load (Playwright) that records the page's network requests. This only runs when
+   adding a company, never on a poll. On first use, Playwright downloads its browsers (about 300 MB) to
+   `~/Library/Caches/ms-playwright`. To turn this step off, set `cya.discovery.browser-fallback: false`.
+
+robots.txt is honored. Sites that refuse automated requests (HTTP 403) are reported as *blocked* and left
+alone. Cya does not try to get around bot protection.
+
+It detects Greenhouse, Lever, Ashby, Workday, iCIMS, SuccessFactors, Oracle, SmartRecruiters, Jobvite,
+Workable and BambooHR, which can all be polled. It also detects Taleo, Phenom, Eightfold, Avature, UKG,
+ADP, Dayforce and Paylocity, but those have no adapter yet.
+
+### Large employers seed
+```bash
+cd backend
+./cya resolve --write=src/main/resources/seed/enterprise.yml   # resolve all, write the seed, baseline polls, report
+./cya resolve --only=walmart --no-sync                         # one company, no polling
+./cya resolve --full                                           # full sync of every enterprise source now (learns IT scopes), re-tier
+./cya resolve --repoll                                         # poll them again: counts jobs posted since baseline
+./cya resolve --report | tee ../reports/phase5-resolve.log     # report only
+```
+- **Input:** `seed/enterprise-candidates.yml`, with careers URLs only.
+- **Output:** `seed/enterprise.yml`, loaded at startup with no network calls.
+- **Report sections:** companies by platform, jobs per company (tier, steady and full-sync requests),
+  learned IT scopes, unresolved companies (Phase 6), and per-host and per-platform load.
+
+### Paging and per-job details
+| Platform | List | Newest-first forced? | Regular poll |
+|---|---|---|---|
+| Workday | POST `/wday/cxs/{tenant}/{site}/jobs`, 20 per page, US country facet. A search returns at most 2,000 jobs, so a search at that cap is split by the facet that costs the fewest searches (see below) | no (no sort parameter) | all list pages of the **IT job families** only |
+| Oracle | `recruitingCEJobRequisitions`, 200 per page, US location facet. At most 10,000 per search (offset + limit ≤ 10,000): a full sync over the cap is split by posting date (last 30 days / older) | yes, `sortBy=POSTING_DATES_DESC` | stops at a page of known jobs older than the last poll; full list every 24 h |
+| iCIMS | `/jobs/search?pr=N&in_iframe=1`, 50 per page | no | all list pages |
+| SmartRecruiters | `/v1/companies/{id}/postings?country=us`, 100 per page | no | all list pages |
+| SuccessFactors (RMK) | `/sitemap.xml`, complete | n/a | one request |
+| Jobvite, Workable, BambooHR | one complete list | n/a | one request |
+
+The description comes from one detail request per job. Detail requests are prioritised like this:
+- New jobs posted after the baseline always get their detail, and so do jobs whose list fields changed.
+- The baseline backlog is capped at `cya.polling.details.backlog-per-poll` (200) per poll. Jobs whose
+  title is clearly not IT never get a detail.
+- Jobs already stored are not re-fetched. The pipeline keeps their description, compares a hash of the
+  list fields, and leaves unchanged rows alone.
+
+### Poll kinds and IT-scoped polls
+Every poll is recorded in `poll_runs.poll_kind`:
+
+| Kind | When | Reads | Closes jobs? |
+|---|---|---|---|
+| `BASELINE` | first poll of a source | everything | — |
+| `FULL` | every `cya.polling.details.full-sync-interval` (24 h) | everything, one job family at a time | yes |
+| `SCOPED` | HOT/WARM/COLD polls of a source with a learned IT scope | only the IT job families | no |
+| `REGULAR` | HOT/WARM/COLD polls of other sources | the platform's regular poll (table above) | if the list was complete |
+
+- **Learning the scope (Workday):** a full sync reads the tenant's family facet (`jobFamilyGroup`,
+  `Job_Family_Group`, `jobFamily`, job category or job classification) one value at a time and tags each job
+  with its family. `ItScopeLearner` then marks a family IT if its name says so (Technology, Engineering, Data,
+  Cyber, Digital, Product, ...), or if the classifier found IT jobs in it (at least 2 and at least 15%, or any in
+  a family whose name says nothing, unless it is big and almost all non-IT: more than 200 jobs and more than
+  50 per IT job, like CVS "Internships and Devlpmt Pgms" with 5 IT jobs among 2,833; those IT jobs arrive with
+  the daily full sync). The scope goes to `company_sources.it_scope` with its recall: the share of
+  the source's IT jobs that the scoped families hold. Families whose name maps to neither are logged as
+  `it-scope unmapped families`. It is re-learned on every full sync.
+- **Closures** are only detected on full syncs, because a scoped poll doesn't list jobs outside its families.
+  A job is closed after 3 polls without it, so closures show up within about 3 days.
+- **No usable family facet** (Home Depot, non-Workday sources): there is no scope, and cost-aware tiering
+  (below) keeps the source within its limits.
+- **Oracle is not scoped:** its categories facet lists only the largest categories (JPMC: 40 categories
+  covering 5,193 of 6,531 jobs), so a scope would silently miss jobs. Its newest-first early stop already
+  costs 1–2 pages per poll.
+- **Capped slices:** a Workday family slice still at 2,000 is split by the facet that costs the fewest searches:
+  every value under the cap, fewest values, never a facet where one value holds 90% or more, and never a facet
+  whose values don't add up to the slice (a capped search can list only some of them: Target "Stores" showed
+  55 of 2,117 locations, about 600 of its 13,770 jobs). A facet with more
+  than 500 values (CVS: 4,872 locations) is used only for families that are IT by name or by the learned scope.
+  Other capped families are read to the cap (logged `capped non-IT family read to the cap`).
+
+### Cost-aware tiering
+`PollCost` measures what each source costs:
+- **Steady:** the median requests of its SCOPED/REGULAR polls over 7 days, or an estimate before it has any.
+- **Full:** the median of its FULL polls, spread over 24 h.
+
+`TierManager` first picks a tier from activity (open IT jobs, new IT jobs per week). It then demotes the most
+expensive sources one tier at a time until every host and every platform needs at most 80% of its limit.
+
+### Rate limits
+Every tenant host has its own limit, and the tenants of one platform also share an aggregate limit:
+```yaml
+cya.polling.rate-limit:
+  hosts:     { "[.myworkdayjobs.com]": { per-second: 1.0, burst: 2 }, ... }   # each tenant host
+  platforms: { "[.myworkdayjobs.com]": { per-second: 5.0, burst: 5 }, ... }   # all tenants together
+```
+`GET /api/admin/stats` returns `projectedLoad`, `projectedPlatformLoad`, `measuredLoad` and
+`measuredPlatformLoad`. The projections use the steady and full-sync costs above (baseline polls are excluded). Measured averages
+are hidden until there are at least 10 requests.
+
 ## Classification (IT or not, category, level, ...)
 ```bash
 cd backend
@@ -205,6 +315,8 @@ Polling knobs (tiers, jitter, backoff, per-host rate limits, concurrency) are un
 | `cya.search.sync-enabled` | true | Apply job changes to Meilisearch after each poll (CLI commands turn it off) |
 | `cya.search.flush-interval` | 30s | Safety-net flush of rows changed outside polls |
 | `cya.search.purge-cron` | 04:30 daily | Remove jobs closed more than 30 days ago from the index |
+| `cya.polling.lease` | 2h | A claimed source isn't claimed again for this long. It must be longer than the longest full sync (a big Workday tenant takes up to ~80 min) |
+| `cya.polling.details.full-sync-interval` | 24h | How often a source reads its complete list (FULL poll) |
 | `cya.polling.tiering.frequency-min-age` | 7d | A source must be this old before its posting frequency counts |
 | `cya.discovery.crawls` | 4 | Recent Common Crawl indexes to read |
 | `cya.discovery.request-timeout` | 90s | CDX requests are slow |
@@ -212,7 +324,8 @@ Polling knobs (tiers, jitter, backoff, per-host rate limits, concurrency) are un
 | `cya.discovery.validation-concurrency` | 6 | Concurrent validations per ATS (the host rate limit still applies) |
 
 Re-tiering runs once right after a source's first sync, and daily at 04:15 (`cya.polling.retier-cron`).
-The thresholds are sized so the steady-state polling load stays under 80% of every host's rate limit.
+The thresholds are sized so the steady-state polling load stays under 80% of every host's rate limit, and
+cost-aware tiering enforces the 80% limit for every host and platform.
 The discover report's "projected steady state" section marks any host above 80%. If you change the
 thresholds, run `./cya discover --retier` to check.
 

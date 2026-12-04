@@ -1,0 +1,896 @@
+{
+ "total": 2049,
+ "jobPostings": [
+  {
+   "title": "Principal FP&A Analyst, Product & Tech",
+   "externalPath": "/job/McLean-VA/Principal-FP-A-Analyst--Product---Tech_R1005622-1",
+   "timeType": "Full time",
+   "locationsText": "2 Locations",
+   "postedOn": "Posted Today",
+   "bulletFields": [
+    "R1005622"
+   ]
+  },
+  {
+   "title": "Full Stack Engineer 4 (AWS, Java, Python, Go)",
+   "externalPath": "/job/Richmond-VA/Full-Stack-Engineer-4--AWS--Java--Python--Go-_R1006765-2",
+   "timeType": "Full time",
+   "locationsText": "2 Locations",
+   "postedOn": "Posted Today",
+   "bulletFields": [
+    "R1006765"
+   ]
+  },
+  {
+   "title": "Staff Software Engineer",
+   "externalPath": "/job/Toronto-ON/Staff-Software-Engineer_R1006800-1",
+   "timeType": "Full time",
+   "locationsText": "Toronto, ON",
+   "postedOn": "Posted Today",
+   "bulletFields": [
+    "R1006800"
+   ]
+  },
+  {
+   "title": "Data Engineer",
+   "externalPath": "/job/Plano-TX/Data-Engineer_R1000001",
+   "locationsText": "Plano, TX",
+   "postedOn": "Posted 30+ Days Ago",
+   "bulletFields": [
+    "R1000001"
+   ]
+  }
+ ],
+ "facets": [
+  {
+   "facetParameter": "timeType",
+   "descriptor": "Full/Part-time",
+   "values": [
+    {
+     "descriptor": "Full time",
+     "id": "2ed180e199081055c65d9d6853aa022d",
+     "count": 2005
+    },
+    {
+     "descriptor": "Part time",
+     "id": "2ed180e199081055c65d9d6618d9022c",
+     "count": 44
+    }
+   ]
+  },
+  {
+   "facetParameter": "workerSubType",
+   "descriptor": "Job Type",
+   "values": [
+    {
+     "descriptor": "Defined Term Contractor (Fixed Term)",
+     "id": "a12c70bf789e10572aab95b63d0419b2",
+     "count": 3
+    },
+    {
+     "descriptor": "Intern",
+     "id": "a12c70bf789e10572aab83c4780919ad",
+     "count": 7
+    }
+   ]
+  },
+  {
+   "facetParameter": "jobFamilyGroup",
+   "descriptor": "Job Category",
+   "values": [
+    {
+     "descriptor": "AI & ML Engineering and Sciences",
+     "id": "797094e02d441000c3f4fece96e10000",
+     "count": 135
+    },
+    {
+     "descriptor": "Analysis",
+     "id": "a12c70bf789e105802e9caf800542991",
+     "count": 284
+    }
+   ]
+  },
+  {
+   "facetParameter": "locationMainGroup",
+   "values": [
+    {
+     "facetParameter": "locations",
+     "descriptor": "Locations",
+     "values": [
+      {
+       "descriptor": "Alabang, Muntinlupa City",
+       "id": "5303cb0ddb47102d5fab580903990962",
+       "count": 23
+      },
+      {
+       "descriptor": "Alexandria, LA",
+       "id": "5303cb0ddb47102d5fa921537093073f",
+       "count": 1
+      },
+      {
+       "descriptor": "Alpharetta, GA",
+       "id": "5303cb0ddb47102d5faa8f97795608a1",
+       "count": 2
+      },
+      {
+       "descriptor": "Annapolis, MD",
+       "id": "5303cb0ddb47102d5fa01423890e0180",
+       "count": 1
+      },
+      {
+       "descriptor": "Anytown, IL",
+       "id": "62f0394a62dd014de92ccde309192688",
+       "count": 4
+      },
+      {
+       "descriptor": "Astoria, NY",
+       "id": "5303cb0ddb47102d5fa2bff8ec720438",
+       "count": 1
+      },
+      {
+       "descriptor": "Austin, TX",
+       "id": "3b0d3024e0af103d6c1fc52848370f10",
+       "count": 1
+      },
+      {
+       "descriptor": "Baltimore, MD",
+       "id": "3b0d3024e0af103d6c1fc85006f00f15",
+       "count": 1
+      },
+      {
+       "descriptor": "Bangalore, In",
+       "id": "0f0572524957105948f71e0c0ba44c1d",
+       "count": 11
+      },
+      {
+       "descriptor": "Bastrop, LA",
+       "id": "5303cb0ddb47102d5fa99168b84007b0",
+       "count": 1
+      },
+      {
+       "descriptor": "Baton Rouge, LA",
+       "id": "3b0d3024e0af103d6c1fcb9119a50f1a",
+       "count": 4
+      },
+      {
+       "descriptor": "Bay Shore, NY",
+       "id": "5303cb0ddb47102d5fa16e308b9702dd",
+       "count": 1
+      },
+      {
+       "descriptor": "Bayside, NY",
+       "id": "5303cb0ddb47102d5fa2ab1629f60424",
+       "count": 1
+      },
+      {
+       "descriptor": "Beaumont, TX",
+       "id": "5303cb0ddb47102d5fa39dbdd07b0513",
+       "count": 1
+      },
+      {
+       "descriptor": "Bellevue, WA",
+       "id": "5303cb0ddb47102d5faae0762e6f08f4",
+       "count": 1
+      },
+      {
+       "descriptor": "Beltsville, MD",
+       "id": "5303cb0ddb47102d5f9f65adb938012f",
+       "count": 1
+      },
+      {
+       "descriptor": "Bethesda, MD",
+       "id": "5303cb0ddb47102d5fa084e571e601eb",
+       "count": 1
+      },
+      {
+       "descriptor": "Bloomington, MN",
+       "id": "218eed1f1ca4010a420a9733d2e50000",
+       "count": 3
+      },
+      {
+       "descriptor": "Bogalusa, LA",
+       "id": "5303cb0ddb47102d5fa9aaf516b307c9",
+       "count": 1
+      },
+      {
+       "descriptor": "Bohemia, NY",
+       "id": "5303cb0ddb47102d5fa142bbd06e02aa",
+       "count": 1
+      },
+      {
+       "descriptor": "Boston, MA",
+       "id": "3b0d3024e0af103d6c1fd258c08f0f28",
+       "count": 4
+      },
+      {
+       "descriptor": "Boston, MA",
+       "id": "5303cb0ddb47102d5fa0a680c657020b",
+       "count": 1
+      },
+      {
+       "descriptor": "Bowie, MD",
+       "id": "5303cb0ddb47102d5fa0506e134301b7",
+       "count": 1
+      },
+      {
+       "descriptor": "Bronx, NY",
+       "id": "5303cb0ddb47102d5fa37e77cbf004fa",
+       "count": 1
+      },
+      {
+       "descriptor": "Brooklyn, NY",
+       "id": "5303cb0ddb47102d5fa152c296fe02b9",
+       "count": 3
+      },
+      {
+       "descriptor": "Burtonsville, MD",
+       "id": "5303cb0ddb47102d5f9f44305d3e0114",
+       "count": 1
+      },
+      {
+       "descriptor": "Cambridge, MA",
+       "id": "5303cb0ddb47102d5fa09b17c10b0201",
+       "count": 192
+      },
+      {
+       "descriptor": "Carle Place, NY",
+       "id": "5303cb0ddb47102d5fa246d6bb1203c2",
+       "count": 1
+      },
+      {
+       "descriptor": "Chalmette, LA",
+       "id": "5303cb0ddb47102d5faa2943e878083d",
+       "count": 2
+      },
+      {
+       "descriptor": "Chantilly, VA",
+       "id": "5303cb0ddb47102d5f9e5679c4ba002f",
+       "count": 1
+      },
+      {
+       "descriptor": "Charlotte, NC",
+       "id": "3b0d3024e0af103d6c1fe54732970f46",
+       "count": 37
+      },
+      {
+       "descriptor": "Chesapeake, VA",
+       "id": "5303cb0ddb47102d5f9e7254d8b90048",
+       "count": 2
+      },
+      {
+       "descriptor": "Chicago, IL",
+       "id": "5303cb0ddb47102d5fa910ad457f0722",
+       "count": 291
+      },
+      {
+       "descriptor": "Chicago, IL",
+       "id": "3b0d3024e0af103d6c1fe8eecb650f4b",
+       "count": 5
+      },
+      {
+       "descriptor": "Cleveland, OH",
+       "id": "3b0d3024e0af103d6c1ff1db2b570f5a",
+       "count": 1
+      },
+      {
+       "descriptor": "Clinton, MD",
+       "id": "5303cb0ddb47102d5f9faf8ff4c2014d",
+       "count": 1
+      },
+      {
+       "descriptor": "Columbus, OH",
+       "id": "76d487f51ab410018ed851dfa1e70000",
+       "count": 2
+      },
+      {
+       "descriptor": "Columbus, OH",
+       "id": "3b0d3024e0af103d6c1ff775e4060f64",
+       "count": 1
+      },
+      {
+       "descriptor": "Commack, NY",
+       "id": "5303cb0ddb47102d5fa17f07c04702ef",
+       "count": 1
+      },
+      {
+       "descriptor": "Dallas, TX",
+       "id": "3b0d3024e0af103d6c1ffa9b3c5f0f69",
+       "count": 2
+      },
+      {
+       "descriptor": "Delray Beach, FL",
+       "id": "5303cb0ddb47102d5faab4bb680a08c6",
+       "count": 2
+      },
+      {
+       "descriptor": "Denham Springs, LA",
+       "id": "5303cb0ddb47102d5fa95d28f7e2077e",
+       "count": 2
+      },
+      {
+       "descriptor": "Denver,  CO",
+       "id": "5303cb0ddb47102d5fab1c9d9e4b092b",
+       "count": 1
+      },
+      {
+       "descriptor": "East Meadow, NY",
+       "id": "5303cb0ddb47102d5fa26d8ae3a403e5",
+       "count": 1
+      },
+      {
+       "descriptor": "Edgard, LA",
+       "id": "5303cb0ddb47102d5fa9d97ad65607f1",
+       "count": 1
+      },
+      {
+       "descriptor": "Edison, NJ",
+       "id": "5303cb0ddb47102d5f999c3d6125feb9",
+       "count": 1
+      },
+      {
+       "descriptor": "Elizabeth, NJ",
+       "id": "5303cb0ddb47102d5f9d4611bb90ff1a",
+       "count": 1
+      },
+      {
+       "descriptor": "Fairfax, VA",
+       "id": "3b0d3024e0af103d6c200c1638dd0f87",
+       "count": 1
+      },
+      {
+       "descriptor": "Fairview, TX",
+       "id": "5303cb0ddb47102d5fa3b122843a0522",
+       "count": 2
+      },
+      {
+       "descriptor": "Farnborough, GBR",
+       "id": "456f50d13d4210018eda81c609c10000",
+       "count": 2
+      },
+      {
+       "descriptor": "Floral Park, NY",
+       "id": "5303cb0ddb47102d5fa315932d240490",
+       "count": 1
+      },
+      {
+       "descriptor": "Flushing, NY",
+       "id": "5303cb0ddb47102d5fa30ae341b60486",
+       "count": 1
+      },
+      {
+       "descriptor": "Fresno, CA",
+       "id": "3b0d3024e0af103d6c20126c3cf70f91",
+       "count": 1
+      },
+      {
+       "descriptor": "Gainesville, VA",
+       "id": "5303cb0ddb47102d5f9ec774cd3e00a1",
+       "count": 1
+      },
+      {
+       "descriptor": "Gaithersburg, MD",
+       "id": "5303cb0ddb47102d5fa0402aaba701a8",
+       "count": 2
+      },
+      {
+       "descriptor": "Gambrills, MD",
+       "id": "5303cb0ddb47102d5f9fcb62aa140167",
+       "count": 1
+      },
+      {
+       "descriptor": "Garland, TX",
+       "id": "5303cb0ddb47102d5fa48e7a841d05f7",
+       "count": 1
+      },
+      {
+       "descriptor": "Glen Burnie, MD",
+       "id": "5303cb0ddb47102d5f9f2e09027d0100",
+       "count": 1
+      },
+      {
+       "descriptor": "Hammond, LA",
+       "id": "5303cb0ddb47102d5fa9afdb69fc07ce",
+       "count": 1
+      },
+      {
+       "descriptor": "Hicksville, NY",
+       "id": "5303cb0ddb47102d5fa251c9096203cc",
+       "count": 2
+      },
+      {
+       "descriptor": "Houston, TX",
+       "id": "5303cb0ddb47102d5fa3a5d52da00518",
+       "count": 26
+      },
+      {
+       "descriptor": "Huntington Station, NY",
+       "id": "5303cb0ddb47102d5fa33421e60204ae",
+       "count": 1
+      },
+      {
+       "descriptor": "Hyattsville, MD",
+       "id": "5303cb0ddb47102d5f9f3e7adb70010f",
+       "count": 1
+      },
+      {
+       "descriptor": "Irvine, CA",
+       "id": "3b0d3024e0af103d6c202a059b860fb9",
+       "count": 2
+      },
+      {
+       "descriptor": "Irving, TX",
+       "id": "5303cb0ddb47102d5fa45ee3f71a05ca",
+       "count": 1
+      },
+      {
+       "descriptor": "Iselin, NJ",
+       "id": "5303cb0ddb47102d5f9e1f25681efffd",
+       "count": 1
+      },
+      {
+       "descriptor": "Jackson Heights, NY",
+       "id": "5303cb0ddb47102d5fa2ca4e9fcb0442",
+       "count": 1
+      },
+      {
+       "descriptor": "Jericho, NY",
+       "id": "320f3ffe57171005b54fbabc79300000",
+       "count": 6
+      },
+      {
+       "descriptor": "Jersey City, NJ",
+       "id": "5303cb0ddb47102d5f9d6a7d26c5ff47",
+       "count": 2
+      },
+      {
+       "descriptor": "Katy, TX",
+       "id": "5303cb0ddb47102d5fa8772aaa6a06a8",
+       "count": 1
+      },
+      {
+       "descriptor": "Lake Grove, NY",
+       "id": "5303cb0ddb47102d5fa1aa2369e7031f",
+       "count": 2
+      },
+      {
+       "descriptor": "La Place, LA",
+       "id": "5303cb0ddb47102d5fa9d3dc961507ec",
+       "count": 1
+      },
+      {
+       "descriptor": "Largo, MD",
+       "id": "5303cb0ddb47102d5f9f7d9c2cea0143",
+       "count": 1
+      },
+      {
+       "descriptor": "Las Vegas, NV",
+       "id": "2045ed53737510011268fa35f2db0000",
+       "count": 2
+      },
+      {
+       "descriptor": "Laurel, MD",
+       "id": "5303cb0ddb47102d5fa065f5442001cb",
+       "count": 1
+      },
+      {
+       "descriptor": "Leesburg, VA",
+       "id": "5303cb0ddb47102d5f9e66de16a1003e",
+       "count": 2
+      },
+      {
+       "descriptor": "Levittown, NY",
+       "id": "5303cb0ddb47102d5fa2781184d303ef",
+       "count": 1
+      },
+      {
+       "descriptor": "Lindenhurst, NY",
+       "id": "5303cb0ddb47102d5fa15dba896902c6",
+       "count": 1
+      },
+      {
+       "descriptor": "Livingston, LA",
+       "id": "5303cb0ddb47102d5fa9531674130774",
+       "count": 1
+      },
+      {
+       "descriptor": "Livingston, NJ",
+       "id": "5303cb0ddb47102d5f9db6480eceff98",
+       "count": 1
+      },
+      {
+       "descriptor": "London, Eng",
+       "id": "5303cb0ddb47102d5fab4d8e01a10958",
+       "count": 34
+      },
+      {
+       "descriptor": "Mandeville, LA",
+       "id": "5303cb0ddb47102d5faa75808d5e0888",
+       "count": 2
+      },
+      {
+       "descriptor": "Marrero, LA",
+       "id": "5303cb0ddb47102d5fa9820c25cd07a1",
+       "count": 1
+      },
+      {
+       "descriptor": "Mattituck, NY",
+       "id": "5303cb0ddb47102d5fa0d54f96900240",
+       "count": 1
+      },
+      {
+       "descriptor": "McLean, VA",
+       "id": "3b0d3024e0af103d6c20cfc6ce1110d2",
+       "count": 1473
+      },
+      {
+       "descriptor": "Memphis, TN",
+       "id": "3b0d3024e0af103d6c2051d959160ffa",
+       "count": 1
+      },
+      {
+       "descriptor": "Mexico City, Mexico",
+       "id": "efcd44ba933e10015a5709324fcb0000",
+       "count": 21
+      },
+      {
+       "descriptor": "Miami, FL",
+       "id": "3b0d3024e0af103d6c2058b70b0d1004",
+       "count": 1
+      },
+      {
+       "descriptor": "Miami Beach, FL",
+       "id": "5303cb0ddb47102d5faaaf2a943d08bf",
+       "count": 1
+      },
+      {
+       "descriptor": "Mount Vernon, NY",
+       "id": "5303cb0ddb47102d5fa2eb25d2750468",
+       "count": 1
+      },
+      {
+       "descriptor": "Newark, NJ",
+       "id": "5303cb0ddb47102d5f99bb8c5249fecc",
+       "count": 1
+      },
+      {
+       "descriptor": "New Orleans, LA",
+       "id": "3b0d3024e0af103d6c2066f2de2c101d",
+       "count": 5
+      },
+      {
+       "descriptor": "Newport Beach, CA",
+       "id": "5303cb0ddb47102d5fab005766b30912",
+       "count": 1
+      },
+      {
+       "descriptor": "New York, NY",
+       "id": "5303cb0ddb47102d5fa0be27262f0227",
+       "count": 685
+      },
+      {
+       "descriptor": "New York, NY",
+       "id": "3b0d3024e0af103d6c20dba04f9310e6",
+       "count": 90
+      },
+      {
+       "descriptor": "Nottingham,  Eng",
+       "id": "5303cb0ddb47102d5fab52acfe35095d",
+       "count": 43
+      },
+      {
+       "descriptor": "Nutley, NJ",
+       "id": "5303cb0ddb47102d5f9dbc1a86a2ff9d",
+       "count": 1
+      },
+      {
+       "descriptor": "Oakton, VA",
+       "id": "5303cb0ddb47102d5f9ef1dfa5c500c9",
+       "count": 2
+      },
+      {
+       "descriptor": "Philadelphia, PA",
+       "id": "5303cb0ddb47102d5f9f1cd4406100f1",
+       "count": 10
+      },
+      {
+       "descriptor": "Phoenix, AZ",
+       "id": "76d487f51ab410018ed9333a18870000",
+       "count": 4
+      },
+      {
+       "descriptor": "Phoenix, AZ",
+       "id": "3b0d3024e0af103d6c207b4430b81040",
+       "count": 1
+      },
+      {
+       "descriptor": "Pittsburgh, PA",
+       "id": "9f543d9738741043211858b28b037bde",
+       "count": 1
+      },
+      {
+       "descriptor": "Plainfield, NJ",
+       "id": "5303cb0ddb47102d5f9e0ea8650bffee",
+       "count": 1
+      },
+      {
+       "descriptor": "Plainview, NY",
+       "id": "5303cb0ddb47102d5fa25d00a85403d6",
+       "count": 1
+      },
+      {
+       "descriptor": "Plano, TX",
+       "id": "5303cb0ddb47102d5fa3abc17b27051d",
+       "count": 288
+      },
+      {
+       "descriptor": "Plano, TX",
+       "id": "3b0d3024e0af103d6c20cc98d0cf10cd",
+       "count": 38
+      },
+      {
+       "descriptor": "Portland, OR",
+       "id": "e4963b67ba2901e6631af4f023038133",
+       "count": 1
+      },
+      {
+       "descriptor": "Potomac, MD",
+       "id": "5303cb0ddb47102d5f9f28396f2e00fb",
+       "count": 1
+      },
+      {
+       "descriptor": "Queens Village, NY",
+       "id": "5303cb0ddb47102d5fa3248db3fd049f",
+       "count": 1
+      },
+      {
+       "descriptor": "Recruiting: Coppell, TX",
+       "id": "ab11ffab0d38016a7a0911214b06fc8e",
+       "count": 2
+      },
+      {
+       "descriptor": "Recruiting: Des Peres, MO",
+       "id": "9e7129db6ade100df8c9fb3b1d790000",
+       "count": 1
+      },
+      {
+       "descriptor": "Recruiting: Santa Clara, CA",
+       "id": "326aa9bdf18501a16be4c69c0d15153a",
+       "count": 1
+      },
+      {
+       "descriptor": "Rego Park, NY",
+       "id": "5303cb0ddb47102d5fa2d4e301000451",
+       "count": 1
+      },
+      {
+       "descriptor": "Remote - National",
+       "id": "e1c37850645e101ce070e09523230000",
+       "count": 3
+      },
+      {
+       "descriptor": "Richmond, VA",
+       "id": "5303cb0ddb47102d5f9e830551de0057",
+       "count": 813
+      },
+      {
+       "descriptor": "Richmond, VA",
+       "id": "3b0d3024e0af103d6c20d5f37e1810dc",
+       "count": 132
+      },
+      {
+       "descriptor": "Ridgewood, NJ",
+       "id": "5303cb0ddb47102d5f9dfbbddbd4ffde",
+       "count": 1
+      },
+      {
+       "descriptor": "Riverhead, NY",
+       "id": "5303cb0ddb47102d5fa0da94c4e40245",
+       "count": 1
+      },
+      {
+       "descriptor": "Riverwoods, IL",
+       "id": "3f143733e9e01000c96329c7a6c80000",
+       "count": 179
+      },
+      {
+       "descriptor": "Rockville, MD",
+       "id": "5303cb0ddb47102d5fa06af0019701d0",
+       "count": 1
+      },
+      {
+       "descriptor": "Ronkonkoma, NY",
+       "id": "5303cb0ddb47102d5fa1bb147265032e",
+       "count": 2
+      },
+      {
+       "descriptor": "Roslyn, NY",
+       "id": "5303cb0ddb47102d5fa236a8b41603b0",
+       "count": 1
+      },
+      {
+       "descriptor": "Salt Lake City, UT",
+       "id": "3b0d3024e0af103d6c208cc9f5e2105e",
+       "count": 3
+      },
+      {
+       "descriptor": "San Francisco, CA",
+       "id": "3b0d3024e0af103d6c209975fda51072",
+       "count": 2
+      },
+      {
+       "descriptor": "San Francisco,  CA",
+       "id": "5303cb0ddb47102d5faaf60602b20908",
+       "count": 136
+      },
+      {
+       "descriptor": "San Jose, CA",
+       "id": "3b0d3024e0af103d6c209ca2d6351077",
+       "count": 143
+      },
+      {
+       "descriptor": "Santa Monica, CA",
+       "id": "5303cb0ddb47102d5fab0a207a5b091c",
+       "count": 1
+      },
+      {
+       "descriptor": "Scarsdale, NY",
+       "id": "5303cb0ddb47102d5fa2ffca135a047c",
+       "count": 1
+      },
+      {
+       "descriptor": "Scottsdale, AZ",
+       "id": "7347198cfa55012408792632f76ec05d",
+       "count": 1
+      },
+      {
+       "descriptor": "Shirley, NY",
+       "id": "5303cb0ddb47102d5fa12e1364670294",
+       "count": 1
+      },
+      {
+       "descriptor": "Shreveport, LA",
+       "id": "3b0d3024e0af103d6c20a5671d001086",
+       "count": 1
+      },
+      {
+       "descriptor": "Silver Spring, MD",
+       "id": "5303cb0ddb47102d5fa060c0fc2101c6",
+       "count": 2
+      },
+      {
+       "descriptor": "Southampton, NY",
+       "id": "5303cb0ddb47102d5fa13347d77c0299",
+       "count": 2
+      },
+      {
+       "descriptor": "South Richmond Hill, NY",
+       "id": "5303cb0ddb47102d5fa31f90eadb049a",
+       "count": 1
+      },
+      {
+       "descriptor": "Sugar Land, TX",
+       "id": "5303cb0ddb47102d5fa4dd2aede7064f",
+       "count": 1
+      },
+      {
+       "descriptor": "Sulphur, LA",
+       "id": "5303cb0ddb47102d5fa9f89576c5080f",
+       "count": 2
+      },
+      {
+       "descriptor": "Sunnyside, NY",
+       "id": "5303cb0ddb47102d5fa2df3918f4045b",
+       "count": 1
+      },
+      {
+       "descriptor": "Takoma Park, MD",
+       "id": "5303cb0ddb47102d5f9f229818f600f6",
+       "count": 2
+      },
+      {
+       "descriptor": "Tallulah, LA",
+       "id": "5303cb0ddb47102d5fa99681f2e007b5",
+       "count": 1
+      },
+      {
+       "descriptor": "Tampa, FL",
+       "id": "5303cb0ddb47102d5faa999c8c6308ab",
+       "count": 3
+      },
+      {
+       "descriptor": "Texarkana, TX",
+       "id": "5303cb0ddb47102d5fa3bc862b5f052d",
+       "count": 1
+      },
+      {
+       "descriptor": "Toledo, OH",
+       "id": "3b0d3024e0af103d6c20ae107bf51095",
+       "count": 1
+      },
+      {
+       "descriptor": "Toronto, ON",
+       "id": "5303cb0ddb47102d5fab484784240953",
+       "count": 42
+      },
+      {
+       "descriptor": "Tyler, TX",
+       "id": "3b0d3024e0af103d6c20b3e3f905109f",
+       "count": 2
+      },
+      {
+       "descriptor": "Union, NJ",
+       "id": "5303cb0ddb47102d5f9d7691f660ff51",
+       "count": 1
+      },
+      {
+       "descriptor": "US Remote",
+       "id": "af51744fb4fc010ca9b81af56b6b0000",
+       "count": 56
+      },
+      {
+       "descriptor": "Victor,NY",
+       "id": "320bd1d0e86210021a2bf32573850000",
+       "count": 1
+      },
+      {
+       "descriptor": "Walker, LA",
+       "id": "5303cb0ddb47102d5fa94d004538076f",
+       "count": 1
+      },
+      {
+       "descriptor": "Walnut Creek, CA",
+       "id": "5303cb0ddb47102d5faaeaba707908fe",
+       "count": 1
+      },
+      {
+       "descriptor": "Wantagh, NY",
+       "id": "5303cb0ddb47102d5fa14dd9f88b02b4",
+       "count": 1
+      },
+      {
+       "descriptor": "Washington, DC",
+       "id": "5303cb0ddb47102d5fa0955b712701fc",
+       "count": 6
+      },
+      {
+       "descriptor": "West Hempstead, NY",
+       "id": "5303cb0ddb47102d5fa201eea3110370",
+       "count": 1
+      },
+      {
+       "descriptor": "West New York, NJ",
+       "id": "5303cb0ddb47102d5f9da026829fff7e",
+       "count": 1
+      },
+      {
+       "descriptor": "White Plains, NY",
+       "id": "5303cb0ddb47102d5fa3054e64ef0481",
+       "count": 1
+      },
+      {
+       "descriptor": "Whitestone, NY",
+       "id": "5303cb0ddb47102d5fa2b063f1740429",
+       "count": 1
+      },
+      {
+       "descriptor": "Williston Park, NY",
+       "id": "5303cb0ddb47102d5fa23bdbdb0e03b5",
+       "count": 2
+      },
+      {
+       "descriptor": "Wilmington, DE",
+       "id": "3b0d3024e0af103d6c20c31f5c8010b8",
+       "count": 71
+      },
+      {
+       "descriptor": "Wilmington, DE",
+       "id": "442eec3ef173100113a3990839e00000",
+       "count": 5
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "userAuthenticated": false
+}

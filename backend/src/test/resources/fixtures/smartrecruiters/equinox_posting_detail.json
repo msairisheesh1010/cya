@@ -1,0 +1,110 @@
+{
+ "id": "744000165120059",
+ "name": "Dual-Licensed Spa Therapists, Anthem Row",
+ "uuid": "ce3c6646-7659-40bf-ace4-249d17ea0ba2",
+ "jobId": "2b7af4f4-8c29-438e-ac98-0c1367b1a9cc",
+ "jobAdId": "ce379c1a-257f-4abb-9ed0-4f0f80083444",
+ "defaultJobAd": true,
+ "refNumber": "REF2292V",
+ "company": {
+  "name": "Equinox",
+  "identifier": "Equinox"
+ },
+ "location": {
+  "city": "Washington",
+  "region": "DC",
+  "country": "us",
+  "remote": false,
+  "hybrid": false,
+  "latitude": "38.9071923",
+  "longitude": "-77.03687070000001",
+  "fullLocation": "Washington, DC, United States"
+ },
+ "customField": [
+  {
+   "fieldId": "5d9f91b45d95674b7eff50f4",
+   "fieldLabel": "Location - Region",
+   "valueId": "13ae9a95-9e29-4e35-9c57-bc3f5601e5ca",
+   "valueLabel": "SOUTH"
+  },
+  {
+   "fieldId": "558d7f79e4b06067bdf6900e",
+   "fieldLabel": "Location",
+   "valueId": "ed9ce596-fb20-4a7a-9720-82f1f3e2ab20",
+   "valueLabel": "254- Anthem Row"
+  },
+  {
+   "fieldId": "COUNTRY",
+   "fieldLabel": "Country/Region",
+   "valueId": "us",
+   "valueLabel": "United States"
+  },
+  {
+   "fieldId": "58b7e4d3e4b09a6d37a0cdc3",
+   "fieldLabel": "Department",
+   "valueId": "880165",
+   "valueLabel": "Club - Massage Therapists"
+  },
+  {
+   "fieldId": "57476804e4b056dd66cc2bf8",
+   "fieldLabel": "Brands",
+   "valueId": "default",
+   "valueLabel": "Equinox"
+  }
+ ],
+ "releasedDate": "2026-12-03T19:53:30.001Z",
+ "creator": {
+  "name": "",
+  "avatarUrl": ""
+ },
+ "postingUrl": "https://jobs.smartrecruiters.com/Equinox/744000165120059-dual-licensed-spa-therapists-anthem-row",
+ "applyUrl": "https://jobs.smartrecruiters.com/Equinox/744000165120059-dual-licensed-spa-therapists-anthem-row?oga=true",
+ "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/Equinox/publication/ce3c6646-7659-40bf-ace4-249d17ea0ba2?dcr_ci=Equinox",
+ "jobAd": {
+  "sections": {
+   "companyDescription": {
+    "title": "Company Description",
+    "text": "<p><strong>WHO WE ARE</strong></p><p>Equinox is a category of one, setting the global standard for luxury health, wellness, and hospitality. Our spaces are intentionally elevated, our standards uncompromising, and our expectations high. We attract people who take pride in excellence, care deeply about quality, and want to be part of something that feels different the moment you walk through the door.<br>\n<br>\nWe are builders, operators, and innovators who believe great environments and meaningfu"
+   },
+   "jobDescription": {
+    "title": "Job Description",
+    "text": "<p>We are looking for energetic, creative, and enthusiastic practitioners who are&#xa0;<strong>Dual-Licensed in Massage Therapy and Esthetics</strong>&#xa0;for our club at <strong>Anthem Row!&#xa0;</strong>These are great positions for candidates looking to make a significant impact in a highly visible, top-shelf organization. The Equinox Spa is a luscious paradise for the senses. The facility has world-class amenities with a strong commitment to providing innovative, exciting new products and t"
+   },
+   "qualifications": {
+    "title": "Qualifications",
+    "text": "<ul><li>Must possess a valid DC Massage Therapy license&#xa0;</li><li>Must possess a valid DC Esthetician license</li><li>1-2 years of experience is preferred</li><li>Must have specific training in facial and body waxing&#xa0;</li><li>Must be willing to develop a practice within our corporation while developing their own skills and knowledge&#xa0;</li><li>Must be available on a full-time basis (part-time opportunities may also be available)</li><li>Evening and weekend availability a must.</li><l"
+   },
+   "additionalInformation": {
+    "title": "Additional Information",
+    "text": "<p><strong><u>AS A MEMBER OF THE EQUINOX TEAM YOU WILL RECEIVE:</u></strong></p><ul><li>We offer competitive salary, benefits, and industry leading commission opportunities for club employees</li><li>Complimentary Club membership</li><li>Perks and incentives with our products and services including Personal Training, Pilates, Spa and Shop</li></ul><p>This job description is intended to describe the general requirements for the position. It is not a complete statement of duties, responsibilities,"
+   }
+  }
+ },
+ "active": true,
+ "visibility": "PUBLIC",
+ "industry": {
+  "id": "health_wellness_fitness",
+  "label": "Health, Wellness And Fitness"
+ },
+ "function": {
+  "id": "other",
+  "label": "Other"
+ },
+ "department": {
+  "id": 880165,
+  "label": "Club - Massage Therapists"
+ },
+ "experienceLevel": {
+  "id": "associate",
+  "label": "Associate"
+ },
+ "typeOfEmployment": {
+  "id": "permanent",
+  "label": "Full-time"
+ },
+ "language": {
+  "code": "en",
+  "label": "English",
+  "labelNative": "English (US)"
+ }
+}

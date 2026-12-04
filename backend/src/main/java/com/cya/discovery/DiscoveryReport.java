@@ -111,17 +111,7 @@ public class DiscoveryReport {
                 .list().forEach(out::println);
 
         out.println();
-        out.println("Requests/sec per host");
-        out.println("  measured in this run (rate-limiter grants):");
-        var stats = rateLimiter.stats();
-        if (stats.isEmpty()) out.println("    (no requests made)");
-        stats.forEach((host, s) -> out.printf("    %-28s requests=%-6d avg=%.2f/s  limit=%.2f/s%n", host, s.requests(),
-                s.perSecond(), s.limitPerSecond()));
-        out.println("  projected steady state from current tiers (1/interval per pollable source):");
-        loadProjection.project().forEach(l -> out.printf("    %-28s need=%.2f/s  limit=%.2f/s  utilization=%.0f%%%s%n",
-                l.host(), l.needPerSecond(), l.limitPerSecond(), 100 * l.utilization(),
-                l.utilization() > 1 ? "  <-- OVER LIMIT: polls will lag behind schedule"
-                        : l.utilization() > 0.8 ? "  <-- above 80%: little headroom for retries and bursts" : ""));
+        loadProjection.print(out);
         out.println("==========================================================");
     }
 }

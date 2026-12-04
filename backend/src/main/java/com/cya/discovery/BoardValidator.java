@@ -47,10 +47,7 @@ public class BoardValidator {
 
     public Result validate(SourceType ats, String token) {
         var adapter = adapters.find(ats).orElseThrow(() -> new IllegalArgumentException("no adapter for " + ats));
-        HttpFetcher limited = (uri, headers) -> {
-            rateLimiter.acquire(uri.getHost());
-            return http.get(uri, headers);
-        };
+        HttpFetcher limited = new com.cya.polling.RateLimitedHttp(http, rateLimiter);
         FetchResult result;
         try {
             var source = new CompanySource(0, 0, token, BoardConfigs.sourceKey(ats, token), ats,

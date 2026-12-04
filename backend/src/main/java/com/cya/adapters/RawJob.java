@@ -48,6 +48,24 @@ public record RawJob(String externalId, String title, String url, String locatio
         public static final String SALARY_TEXT = "salaryText";
         /** Company name as the ATS displays it (Greenhouse company_name); used to name discovered boards. */
         public static final String COMPANY_NAME = "companyName";
+        /**
+         * Set to "true" when the adapter did not fetch this job's detail (so description and detail-only fields
+         * are missing). The pipeline then keeps what is stored instead of overwriting it with nothing.
+         */
+        public static final String DETAIL_PENDING = "detailPending";
+        /**
+         * The job's fields as the <em>list</em> call gives them (title, location text, path...), identical whether
+         * or not the detail was fetched. Hashed into jobs.list_hash to tell whether a job changed without
+         * fetching its detail. Leave out anything that changes by itself ("Posted 3 Days Ago").
+         */
+        public static final String LIST_SIGNATURE = "listSignature";
+        /**
+         * The job family facet value the job was listed under (full syncs read one family at a time). Used once,
+         * to learn which families hold IT jobs; never stored, so it can't make a job look changed.
+         */
+        public static final String FAMILY_FACET = "familyFacet";
+        public static final String FAMILY_ID = "familyId";
+        public static final String FAMILY_NAME = "familyName";
 
         private Extra() {}
     }

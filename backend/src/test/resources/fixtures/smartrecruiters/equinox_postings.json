@@ -1,0 +1,241 @@
+{
+ "offset": 0,
+ "limit": 100,
+ "totalFound": 750,
+ "content": [
+  {
+   "id": "744000165120059",
+   "name": "Dual-Licensed Spa Therapists, Anthem Row",
+   "uuid": "ce3c6646-7659-40bf-ace4-249d17ea0ba2",
+   "jobAdId": "ce379c1a-257f-4abb-9ed0-4f0f80083444",
+   "defaultJobAd": true,
+   "refNumber": "REF2292V",
+   "company": {
+    "identifier": "Equinox",
+    "name": "Equinox"
+   },
+   "releasedDate": "2026-12-03T19:53:30.001Z",
+   "location": {
+    "city": "Washington",
+    "region": "DC",
+    "country": "us",
+    "remote": false,
+    "hybrid": false,
+    "latitude": "38.9071923",
+    "longitude": "-77.03687070000001",
+    "fullLocation": "Washington, DC, United States"
+   },
+   "industry": {
+    "id": "health_wellness_fitness",
+    "label": "Health, Wellness And Fitness"
+   },
+   "department": {
+    "id": "880165",
+    "label": "Club - Massage Therapists"
+   },
+   "function": {
+    "id": "other",
+    "label": "Other"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "associate",
+    "label": "Associate"
+   },
+   "customField": [
+    {
+     "fieldId": "5d9f91b45d95674b7eff50f4",
+     "fieldLabel": "Location - Region",
+     "valueId": "13ae9a95-9e29-4e35-9c57-bc3f5601e5ca",
+     "valueLabel": "SOUTH"
+    },
+    {
+     "fieldId": "558d7f79e4b06067bdf6900e",
+     "fieldLabel": "Location",
+     "valueId": "ed9ce596-fb20-4a7a-9720-82f1f3e2ab20",
+     "valueLabel": "254- Anthem Row"
+    },
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "us",
+     "valueLabel": "United States"
+    },
+    {
+     "fieldId": "58b7e4d3e4b09a6d37a0cdc3",
+     "fieldLabel": "Department",
+     "valueId": "880165",
+     "valueLabel": "Club - Massage Therapists"
+    },
+    {
+     "fieldId": "57476804e4b056dd66cc2bf8",
+     "fieldLabel": "Brands",
+     "valueId": "default",
+     "valueLabel": "Equinox"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/Equinox/postings/744000165120059",
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  },
+  {
+   "id": "744000165120039",
+   "name": "Dual-Licensed Spa Therapists, New York City",
+   "uuid": "8b9c7ce3-b16b-4f62-8413-94b595c0e308",
+   "jobAdId": "d5126db7-0f41-45e8-9993-6016d5b30991",
+   "defaultJobAd": true,
+   "refNumber": "REF4486X",
+   "company": {
+    "identifier": "Equinox",
+    "name": "Equinox"
+   },
+   "releasedDate": "2026-12-03T19:53:11.355Z",
+   "location": {
+    "city": "New York",
+    "region": "NY",
+    "country": "us",
+    "remote": false,
+    "hybrid": false,
+    "latitude": "40.7127753",
+    "longitude": "-74.0059728",
+    "fullLocation": "New York, NY, United States"
+   },
+   "industry": {
+    "id": "health_wellness_fitness",
+    "label": "Health, Wellness And Fitness"
+   },
+   "department": {
+    "id": "880165",
+    "label": "Club - Massage Therapists"
+   },
+   "function": {
+    "id": "other",
+    "label": "Other"
+   },
+   "typeOfEmployment": {
+    "id": "part-time",
+    "label": "Part-time"
+   },
+   "experienceLevel": {
+    "id": "associate",
+    "label": "Associate"
+   },
+   "customField": [
+    {
+     "fieldId": "5d9f91b45d95674b7eff50f4",
+     "fieldLabel": "Location - Region",
+     "valueId": "8a6de07e-cc63-4576-b6b2-745fbf6683f4",
+     "valueLabel": "NYC"
+    },
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "us",
+     "valueLabel": "United States"
+    },
+    {
+     "fieldId": "58b7e4d3e4b09a6d37a0cdc3",
+     "fieldLabel": "Department",
+     "valueId": "880165",
+     "valueLabel": "Club - Massage Therapists"
+    },
+    {
+     "fieldId": "57476804e4b056dd66cc2bf8",
+     "fieldLabel": "Brands",
+     "valueId": "default",
+     "valueLabel": "Equinox"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/Equinox/postings/744000165120039",
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  },
+  {
+   "id": "744000165120009",
+   "name": "Dual-Licensed Spa Therapists, Wisconsin Ave",
+   "uuid": "017833ac-a481-42d0-82b3-dccfee399cd7",
+   "jobAdId": "f03bf575-2590-46f3-bce9-bfc048b4caf0",
+   "defaultJobAd": true,
+   "refNumber": "REF3895I",
+   "company": {
+    "identifier": "Equinox",
+    "name": "Equinox"
+   },
+   "releasedDate": "2026-12-03T19:52:54.051Z",
+   "location": {
+    "city": "Washington",
+    "region": "DC",
+    "country": "us",
+    "remote": false,
+    "hybrid": false,
+    "latitude": "38.9071923",
+    "longitude": "-77.0368707",
+    "fullLocation": "Washington, DC, United States"
+   },
+   "industry": {
+    "id": "health_wellness_fitness",
+    "label": "Health, Wellness And Fitness"
+   },
+   "department": {
+    "id": "880165",
+    "label": "Club - Massage Therapists"
+   },
+   "function": {
+    "id": "other",
+    "label": "Other"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "associate",
+    "label": "Associate"
+   },
+   "customField": [
+    {
+     "fieldId": "5d9f91b45d95674b7eff50f4",
+     "fieldLabel": "Location - Region",
+     "valueId": "13ae9a95-9e29-4e35-9c57-bc3f5601e5ca",
+     "valueLabel": "SOUTH"
+    },
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "us",
+     "valueLabel": "United States"
+    },
+    {
+     "fieldId": "58b7e4d3e4b09a6d37a0cdc3",
+     "fieldLabel": "Department",
+     "valueId": "880165",
+     "valueLabel": "Club - Massage Therapists"
+    },
+    {
+     "fieldId": "57476804e4b056dd66cc2bf8",
+     "fieldLabel": "Brands",
+     "valueId": "default",
+     "valueLabel": "Equinox"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/Equinox/postings/744000165120009",
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  }
+ ]
+}

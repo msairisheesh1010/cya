@@ -26,7 +26,7 @@ class BoardValidatorTest {
 
     private final HostRateLimiter limiter = new HostRateLimiter(new PollingProperties(false, Duration.ofSeconds(5), 4,
             Duration.ofMinutes(10), null, 0.2, Duration.ofMinutes(1), Duration.ofHours(1), 3, 3,
-            new PollingProperties.RateLimit(1000, 1000, Map.of())));
+            new PollingProperties.RateLimit(1000, 1000, Map.of(), Map.of())));
     private final AdapterRegistry adapters = new AdapterRegistry(List.of(
             new GreenhouseAdapter(JSON), new LeverAdapter(JSON), new AshbyAdapter(JSON)));
 

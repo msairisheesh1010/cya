@@ -87,6 +87,35 @@ public class SourceRepository {
                 .update();
     }
 
+    /** Records that the last poll read the source's complete list (see DetailProperties.fullSyncInterval). */
+    public void markFullSync(long id) {
+        jdbc.sql("UPDATE company_sources SET last_full_sync_at = now() WHERE id = ?").param(id).update();
+    }
+
+    /** The source's learned IT scope (company_sources.it_scope), or null. */
+    public com.fasterxml.jackson.databind.JsonNode itScope(long id) {
+        var rows = jdbc.sql("SELECT it_scope::text FROM company_sources WHERE id = ?").param(id)
+                .query((rs, n) -> rs.getString(1)).list();
+        if (rows.isEmpty() || rows.getFirst() == null) return null;
+        try {
+            return json.readTree(rows.getFirst());
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    public void saveItScope(long id, String scopeJson) {
+        jdbc.sql("UPDATE company_sources SET it_scope = CAST(? AS jsonb) WHERE id = ?").params(scopeJson, id).update();
+    }
+
+    /** When the source last read its complete list, or null. */
+    public java.time.Instant lastFullSync(long id) {
+        // list(), not optional(): the row mapper returns null for a NULL column
+        var rows = jdbc.sql("SELECT last_full_sync_at FROM company_sources WHERE id = ?").param(id)
+                .query((rs, n) -> { var t = rs.getTimestamp(1); return t == null ? null : t.toInstant(); }).list();
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
     public void markFailure(long id, int consecutiveErrors, SourceStatus status, String error, Instant nextPollAt) {
         jdbc.sql("""
                         UPDATE company_sources SET consecutive_errors = :errors, status = :status,

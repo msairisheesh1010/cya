@@ -9,7 +9,7 @@
 #                               otherwise not IT. scoreCategory lets description keywords pick the category.
 #   threshold: N             -> (ambiguous rules) a stricter description score than fallback.threshold
 #   unless: <regex>          -> skip this rule when the title also matches; STRONG_IT = strongIt below.
-version: 10
+version: 11
 
 strongIt: '\b(software|developer|programmer|devops|sre|site reliability|data (engineer|scientist)|machine learning|ml engineer|cloud|cyber|information security|it (support|specialist|manager|director|technician|analyst|engineer|administrator)|systems? administrator|network (engineer|administrator)|database|full ?stack|front ?end|back ?end|ios|android|sdet|informatics)\b'
 
@@ -122,8 +122,11 @@ rules:
     title: '\b(grc|governance,? risk|it risk|cyber risk|technology risk|security compliance|it audit(or)?|information security (analyst|manager|specialist|officer|lead)|fedramp|cmmc|security assurance|security governance)\b'
     category: Cybersecurity
     subcategory: GRC
+  # "Security specialist" alone is ambiguous (Target's 234 "Target Security Specialist" posts are store security):
+  # it falls through to security-ambiguous, where the description decides. "Information security specialist"
+  # matches the GRC rule above.
   - id: security
-    title: '\b(cyber ?security|cyber|security (engineer|architect|architecture|analyst|specialist|lead|manager|consultant|developer|researcher|eng|engineering|operations|administrator|intern|auditor)|infosec|information security|secops|security,? (risk|compliance))\b'
+    title: '\b(cyber ?security|cyber|security (engineer|architect|architecture|analyst|lead|manager|consultant|developer|researcher|eng|engineering|operations|administrator|intern|auditor)|infosec|information security|secops|security,? (risk|compliance))\b'
     category: Cybersecurity
     subcategory: General
 
@@ -241,7 +244,8 @@ rules:
     subcategory: Full-Stack
   - id: frontend
     title: '\b(front ?end|ui (engineer|developer)|web (developer|engineer)|(react|angular|vue|javascript|typescript) (developer|engineer))\b'
-    unless: '\b(coordinator|desk|receptionist|concierge|associate|cashier|host)\b'
+    # retail "front end" is the checkout area: "Executive Team Leader ... (Assistant Manager Front End)"
+    unless: '\b(coordinator|desk|receptionist|concierge|associate|cashier|host|assistant (store )?manager|team leader|supervisor|service (&|and) engagement|checkout)\b'
     category: Software Engineering
     subcategory: Frontend
   - id: backend

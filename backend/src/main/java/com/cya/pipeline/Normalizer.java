@@ -68,16 +68,32 @@ public class Normalizer {
                 Objects.toString(title, ""), Objects.toString(url, ""), Objects.toString(raw.locationRaw(), ""),
                 Objects.toString(description, ""), Objects.toString(salaryMin, ""), Objects.toString(salaryMax, "")));
 
+        String signature = raw.extra(RawJob.Extra.LIST_SIGNATURE);
+        String listHash = signature != null ? listHash(signature) : sha256(String.join("\u0001",
+                Objects.toString(title, ""), Objects.toString(url, ""), Objects.toString(raw.locationRaw(), ""),
+                Objects.toString(salaryMin, ""), Objects.toString(salaryMax, "")));
+        boolean pending = "true".equals(raw.extra(RawJob.Extra.DETAIL_PENDING));
+
         return new NormalizedJob(externalId, title, url, urlHash, description, collapse(raw.locationRaw()),
                 loc.city(), loc.state(), loc.country(), loc.us(), loc.confidence(), loc.remote(), hints(raw),
-                raw.postedAt(), contentHash, null);
+                raw.postedAt(), contentHash, listHash, pending, null);
     }
+
+    /** jobs.list_hash for an adapter-supplied list signature; the detail planner compares against it. */
+    public static String listHash(String signature) {
+        return sha256("sig\u0001" + signature);
+    }
+
+    /** Extra keys that are bookkeeping, not facts about the job (and the company name, which is per source). */
+    private static final java.util.Set<String> NOT_HINTS = java.util.Set.of(RawJob.Extra.COMPANY_NAME,
+            RawJob.Extra.DETAIL_PENDING, RawJob.Extra.LIST_SIGNATURE, RawJob.Extra.FAMILY_FACET,
+            RawJob.Extra.FAMILY_ID, RawJob.Extra.FAMILY_NAME);
 
     /** The ATS's structured fields worth keeping; the company name is per source, not per job. */
     static Map<String, String> hints(RawJob raw) {
         var h = new TreeMap<String, String>();
         raw.extra().forEach((k, v) -> {
-            if (v != null && !v.isBlank() && !RawJob.Extra.COMPANY_NAME.equals(k)) h.put(k, v.strip());
+            if (v != null && !v.isBlank() && !NOT_HINTS.contains(k)) h.put(k, v.strip());
         });
         if (raw.salaryRaw() != null && !raw.salaryRaw().isBlank()) h.put(RawJob.Extra.SALARY_TEXT, raw.salaryRaw().strip());
         return h;

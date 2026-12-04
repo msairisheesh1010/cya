@@ -95,6 +95,44 @@ public final class ItClassifier {
         return maxChars;
     }
 
+    /** What the title alone says, before any description is fetched. */
+    public enum TitleVerdict {
+        /** An IT rule matched the title outright. */
+        IT,
+        /** A non-IT rule matched, or no rule did, and no description could change that. */
+        NOT_IT,
+        /** The decision depends on the description (an ambiguous title, or one a rescue rule may still lift). */
+        NEEDS_DESCRIPTION
+    }
+
+    /** Thrown by the description supplier in {@link #titleVerdict} the moment a rule asks for the description. */
+    private static final class NeedsDescription extends RuntimeException {
+        static final NeedsDescription INSTANCE = new NeedsDescription();
+
+        private NeedsDescription() {
+            super(null, null, false, false);
+        }
+    }
+
+    /**
+     * Classifies from the title only, for deciding whether a job's description is worth a request. Runs the same
+     * rules as {@link #classify}, so a NOT_IT verdict means fetching the description could not make the job IT.
+     */
+    public TitleVerdict titleVerdict(String normalizedTitle) {
+        try {
+            if (byRules(normalizedTitle, () -> { throw NeedsDescription.INSTANCE; }).it()) return TitleVerdict.IT;
+        } catch (NeedsDescription e) {
+            return TitleVerdict.NEEDS_DESCRIPTION;
+        }
+        for (Rescue r : rescues) {
+            if (r.title().matcher(normalizedTitle).find()
+                    && (r.unless() == null || !r.unless().matcher(normalizedTitle).find())) {
+                return TitleVerdict.NEEDS_DESCRIPTION;
+            }
+        }
+        return TitleVerdict.NOT_IT;
+    }
+
     /**
      * @param normalizedTitle from {@link TitleNormalizer}
      * @param description     tokens of the start of the description (see {@link #maxChars()}), only computed
