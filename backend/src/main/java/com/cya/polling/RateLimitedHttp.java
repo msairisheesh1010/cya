@@ -19,6 +19,11 @@ public final class RateLimitedHttp implements HttpFetcher {
     private final AtomicInteger requests = new AtomicInteger();
     /** Paces requests below a share of the host's limit; null = the host bucket alone decides. */
     private final HostPacer pacer;
+    /**
+     * The process-wide pacer every poll shares (80% of each host and platform), applied after {@link #pacer} and
+     * right before the token bucket, so that cap holds for everything the process sends; null = none.
+     */
+    private final HostPacer shared;
 
     public RateLimitedHttp(HttpFetcher http, HostRateLimiter limiter) {
         this(http, limiter, (HostPacer) null);
@@ -35,13 +40,23 @@ public final class RateLimitedHttp implements HttpFetcher {
 
     /** With a pacer shared by several wrappers (concurrent discovery validations): their combined rate is paced. */
     public RateLimitedHttp(HttpFetcher http, HostRateLimiter limiter, HostPacer pacer) {
+        this(http, limiter, pacer, null);
+    }
+
+    /**
+     * @param pacer  this fetch's own pace (a gated full sync: its group's share), or null
+     * @param shared the pacer shared by all polls of the process, or null
+     */
+    public RateLimitedHttp(HttpFetcher http, HostRateLimiter limiter, HostPacer pacer, HostPacer shared) {
         this.http = http;
         this.limiter = limiter;
         this.pacer = pacer;
+        this.shared = shared;
     }
 
     private void pace(String host) throws InterruptedException {
         if (pacer != null) pacer.pace(host);
+        if (shared != null) shared.pace(host);
     }
 
     @Override

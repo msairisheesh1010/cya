@@ -410,6 +410,11 @@ Polling knobs (tiers, jitter, backoff, per-host rate limits, concurrency) are un
 Re-tiering runs once right after a source's first sync, and daily at 04:15 (`cya.polling.retier-cron`).
 The thresholds are sized so the steady-state polling load stays under 80% of every host's rate limit, and
 cost-aware tiering enforces the 80% limit for every host and platform.
+That is the average; the moment-to-moment cap is a pacer: every request of every poll in the process (regular,
+scoped, full and first syncs) goes through one pacer that spaces requests to at most 80% of each host's and each
+platform's limit, less any share reserved for board validation. A full sync is additionally paced at its group's
+share (`FullSyncGate.share`, never above 80%). Without it a many-request regular poll (a Workday scoped poll, an
+iCIMS list plus details) ran at 100% of its host's token bucket while it lasted.
 The discover report's "projected steady state" section marks any host above 80%. If you change the
 thresholds, run `./cya discover --retier` to check.
 

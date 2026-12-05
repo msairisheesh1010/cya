@@ -76,14 +76,21 @@ public class PollWorker {
     }
 
     private FullSyncGate gate;
-    private volatile HostPacer baselinePacer;
+    private volatile HostPacer pollPacer;
 
-    private HostPacer baselinePacer() {
-        HostPacer p = baselinePacer;
+    /**
+     * One pacer for every request of every poll in this process: each host and each platform gets at most 80% of
+     * its limit (less what board validation has reserved), at every moment, not only on average. Token buckets
+     * alone let a many-request poll (a Workday scoped poll, an iCIMS list plus details, a busy shared host) run at
+     * 100% of the host while it lasts. Null without a gate (tests that build the worker by hand).
+     */
+    private HostPacer pollPacer() {
+        if (gate == null) return null;
+        HostPacer p = pollPacer;
         if (p == null) {
             synchronized (this) {
-                if (baselinePacer == null) baselinePacer = new HostPacer(rateLimiter, gate.maxUtilization(), gate::reservedShare);
-                p = baselinePacer;
+                if (pollPacer == null) pollPacer = new HostPacer(rateLimiter, gate.maxUtilization(), gate::reservedShare);
+                p = pollPacer;
             }
         }
         return p;
@@ -110,8 +117,9 @@ public class PollWorker {
     public PollOutcome poll(CompanySource source, boolean dryRun) {
         Instant started = Instant.now();
         long t0 = System.nanoTime();
-        // Every request an adapter makes waits for its host's (and platform's) token bucket, and is counted.
-        var http = new RateLimitedHttp(this.http, rateLimiter);
+        // Every request an adapter makes waits for the shared 80% pacer and its host's (and platform's) token
+        // bucket, and is counted.
+        var http = new RateLimitedHttp(this.http, rateLimiter, null, pollPacer());
         String gatedHost = null;
         FetchResult result;
         Map<String, JobStore.Existing> existing = Map.of();
@@ -136,13 +144,13 @@ public class PollWorker {
                     } else {
                         fullSync = false; // group busy: a regular poll now, the full sync on a later poll
                     }
-                    // a full sync is paced at 80% of its host's limit: the tenant never goes above it
-                    if (gatedHost != null) http = new RateLimitedHttp(this.http, rateLimiter, gate.share(gatedHost));
+                    // a full sync also keeps to its group's share (at most 80% of its host), so concurrent full
+                    // syncs of one group leave room for its regular polls
+                    if (gatedHost != null) {
+                        http = new RateLimitedHttp(this.http, rateLimiter,
+                                new HostPacer(rateLimiter, gate.share(gatedHost)), pollPacer());
+                    }
                 }
-            } else if (source.neverSynced() && !dryRun && gate != null) {
-                // Ungated first syncs (Jobvite, Workable, BambooHR...) are a request or two each, but many run at once
-                // on one shared host (jobs.jobvite.com): one pacer for all of them keeps that host under 80%.
-                http = new RateLimitedHttp(this.http, rateLimiter, baselinePacer());
             }
             // Regular polls are restricted to the IT families; full syncs read all of them, with the scope as a hint.
             FetchContext.Scope scope = null;

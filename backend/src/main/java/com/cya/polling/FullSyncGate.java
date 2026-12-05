@@ -73,9 +73,11 @@ public class FullSyncGate {
     /**
      * Share of its host's limit one full sync on this host may use: 80%, or less when the host is its own group
      * (SmartRecruiters, iCIMS) and regular polls already use part of the 80%; never under 10% of the limit.
+     * Capped at 80%: a host with a lower limit than its platform's tenants would otherwise get a share above 1,
+     * which turns pacing off.
      */
     public double share(String host) {
-        return capacity(group(host)).pace() / hostLimit(host);
+        return Math.min(maxUtilization, capacity(group(host)).pace() / hostLimit(host));
     }
 
     public double maxUtilization() {
