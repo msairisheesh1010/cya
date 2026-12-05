@@ -109,7 +109,8 @@ cya:
       backlog-per-poll: 200
       # How often a regular poll reads every list page even when the adapter could stop early (Oracle),
       # so closed jobs are noticed.
-      full-sync-interval: 24h
+      full-sync-interval: 24h        # HOT and WARM sources
+      full-sync-interval-cold: 7d    # COLD sources (closures show up within ~3 weeks instead of ~3 days)
 
   discovery:
     # Headless-browser fallback of the platform fingerprinter (adding companies only; never used by polls).
@@ -125,6 +126,42 @@ cya:
       - { domain: job-boards.greenhouse.io, type: GREENHOUSE }
       - { domain: jobs.lever.co,            type: LEVER }
       - { domain: jobs.ashbyhq.com,         type: ASHBY }
+    # Phase 5b: enterprise platforms (./cya discover-enterprise). domain = every subdomain of `url`.
+    enterprise:
+      - { url: myworkdayjobs.com, matchType: domain, type: WORKDAY }
+      - { url: myworkdaysite.com, matchType: domain, type: WORKDAY }
+      # All of Oracle Cloud is huge: only Candidate Experience URLs, and the regional Fusion suffixes if the
+      # whole domain has too many index pages or keeps failing.
+      - url: oraclecloud.com
+        matchType: domain
+        filter: "~url:.*/hcmUI/CandidateExperience/.*"
+        type: ORACLE
+        maxPages: 1500
+        fallback: [fa.oraclecloud.com, fa.us2.oraclecloud.com, fa.us3.oraclecloud.com, fa.us6.oraclecloud.com,
+                   fa.ca2.oraclecloud.com, fa.ca3.oraclecloud.com, fa.em2.oraclecloud.com, fa.em3.oraclecloud.com,
+                   fa.ocs.oraclecloud.com, fa.ap1.oraclecloud.com]
+      - { url: icims.com, matchType: domain, filter: "~url:https?://[a-z]*careers-.*", type: ICIMS }
+      - { url: jobs.smartrecruiters.com, type: SMARTRECRUITERS }
+      - { url: careers.smartrecruiters.com, type: SMARTRECRUITERS }
+      - { url: jobs.jobvite.com, type: JOBVITE }
+      - { url: apply.workable.com, type: WORKABLE }
+      - { url: bamboohr.com, matchType: domain, filter: "~url:.*/careers.*", type: BAMBOOHR }
+      # classic career sites (career?company=X): resolved to an RMK site with one fetch, else UNSUPPORTED
+      - { url: successfactors.com, matchType: domain, filter: "~url:.*/career\\?.*company=.*", type: SUCCESSFACTORS }
+      - { url: successfactors.eu, matchType: domain, filter: "~url:.*/career\\?.*company=.*", type: SUCCESSFACTORS }
+    admission:
+      max-utilization: 0.8   # first syncs start only while every host and platform stays under this share
+      max-per-hour: 60       # per platform
+      max-per-hour-by-group: # overrides by rate-limit group (the 80% checks and hourly budget still apply)
+        # one company per subdomain, ~1% platform load: 180/h projects to ~51% of the 2/s platform limit
+        "[.bamboohr.com]": 180
+      interval: 1m
+    background:
+      # Enterprise discovery inside `./cya run` (crawl, validate, register as QUEUED; admission then syncs them).
+      # Also started by POST /api/admin/discovery/crawl. Only in a polling process (it holds the network lock).
+      enabled: true
+      cron: "0 0 3 * * SUN"   # weekly, Sunday 03:00 local
+      share: 0.1              # of each rate-limit group, reserved while validating its boards (counts as steady load)
 
 logging:
   pattern:

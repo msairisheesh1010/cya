@@ -85,6 +85,26 @@ public class CommonCrawlClient {
                 res -> res.status() == 404 ? 0 : json.readTree(res.body()).path("pages").asInt(0));
     }
 
+    /** Index pages of an enterprise query: a host prefix, or a whole registered domain, optionally filtered. */
+    public int numPages(Crawl crawl, DiscoveryProperties.IndexQuery q) throws IOException, InterruptedException {
+        // showNumPages counts index blocks; the filter only applies when a page is read
+        return get(URI.create(crawl.cdxApi() + "?" + selector(q) + "&output=json&showNumPages=true"),
+                res -> res.status() == 404 ? 0 : json.readTree(res.body()).path("pages").asInt(0));
+    }
+
+    public List<String> pageUrls(Crawl crawl, DiscoveryProperties.IndexQuery q, int page)
+            throws IOException, InterruptedException {
+        String filter = q.filter() == null ? "" : "&filter=" + enc(q.filter());
+        return get(URI.create(crawl.cdxApi() + "?" + selector(q) + "&output=json&fl=url" + filter + "&page=" + page),
+                this::parseUrls);
+    }
+
+    static String selector(DiscoveryProperties.IndexQuery q) {
+        return "domain".equals(q.matchType())
+                ? "url=" + enc(q.url()) + "&matchType=domain"
+                : "url=" + enc(q.url() + "/*");
+    }
+
     /** Captured URLs on one index page (duplicates included; the caller dedupes tokens). */
     public List<String> pageUrls(Crawl crawl, String domain, int page) throws IOException, InterruptedException {
         return get(URI.create(crawl.cdxApi() + "?url=" + enc(domain + "/*") + "&output=json&fl=url&page=" + page),

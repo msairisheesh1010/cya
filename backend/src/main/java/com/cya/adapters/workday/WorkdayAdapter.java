@@ -61,6 +61,9 @@ public class WorkdayAdapter implements JobSourceAdapter {
     private static final Logger log = LoggerFactory.getLogger(WorkdayAdapter.class);
 
     static final int PAGE_SIZE = 20;
+
+    /** Tenants with more (US) jobs than this are read one job family at a time on full syncs. Tests lower it. */
+    int familyReadMin = 200;
     /** Safety stop: 1,000 pages = 20,000 postings, more than any tenant we know. */
     static final int MAX_PAGES = 1_000;
     /** Most postings one Workday search returns. */
@@ -121,7 +124,9 @@ public class WorkdayAdapter implements JobSourceAdapter {
                 reader.collect(applied, reader.page(applied, 0), 0, null);
                 complete = false;
             } else {
-                Split families = familyFacet(first.path("facets"));
+                // Small tenants are read plainly: one search per family (often 20-40) would cost more than the whole
+                // list, and a scope saves little when the list is a few pages. No families, so no IT scope.
+                Split families = first.path("total").asInt(0) > familyReadMin ? familyFacet(first.path("facets")) : null;
                 if (families != null) {
                     // Full read, one family at a time: every job learns its family (for the IT scope), and the
                     // slices usually stay under the 2,000 cap by themselves.

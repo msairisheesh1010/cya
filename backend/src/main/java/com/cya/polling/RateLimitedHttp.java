@@ -17,14 +17,36 @@ public final class RateLimitedHttp implements HttpFetcher {
     private final HttpFetcher http;
     private final HostRateLimiter limiter;
     private final AtomicInteger requests = new AtomicInteger();
+    /** Paces requests below a share of the host's limit; null = the host bucket alone decides. */
+    private final HostPacer pacer;
 
     public RateLimitedHttp(HttpFetcher http, HostRateLimiter limiter) {
+        this(http, limiter, (HostPacer) null);
+    }
+
+    /**
+     * @param maxShare at most this share of each host's limit for the requests of this wrapper. Full and baseline
+     *                 syncs use 0.8 (or less, see {@link FullSyncGate#share}): a long full sync then never takes its
+     *                 tenant host above 80%, and leaves room for the host's regular polls.
+     */
+    public RateLimitedHttp(HttpFetcher http, HostRateLimiter limiter, double maxShare) {
+        this(http, limiter, maxShare >= 1.0 ? null : new HostPacer(limiter, maxShare));
+    }
+
+    /** With a pacer shared by several wrappers (concurrent discovery validations): their combined rate is paced. */
+    public RateLimitedHttp(HttpFetcher http, HostRateLimiter limiter, HostPacer pacer) {
         this.http = http;
         this.limiter = limiter;
+        this.pacer = pacer;
+    }
+
+    private void pace(String host) throws InterruptedException {
+        if (pacer != null) pacer.pace(host);
     }
 
     @Override
     public HttpResult get(URI uri, Map<String, String> headers) throws IOException, InterruptedException {
+        pace(uri.getHost());
         limiter.acquire(uri.getHost());
         requests.incrementAndGet();
         return http.get(uri, headers);
@@ -33,6 +55,7 @@ public final class RateLimitedHttp implements HttpFetcher {
     @Override
     public HttpResult post(URI uri, Map<String, String> headers, String jsonBody)
             throws IOException, InterruptedException {
+        pace(uri.getHost());
         limiter.acquire(uri.getHost());
         requests.incrementAndGet();
         return http.post(uri, headers, jsonBody);

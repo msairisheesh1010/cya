@@ -75,6 +75,34 @@ public class PollWorker {
         this.details = details;
     }
 
+    private FullSyncGate gate;
+    private volatile HostPacer baselinePacer;
+
+    private HostPacer baselinePacer() {
+        HostPacer p = baselinePacer;
+        if (p == null) {
+            synchronized (this) {
+                if (baselinePacer == null) baselinePacer = new HostPacer(rateLimiter, gate.maxUtilization(), gate::reservedShare);
+                p = baselinePacer;
+            }
+        }
+        return p;
+    }
+
+    /** Optional (tests build the worker without it): limits concurrent full syncs per rate-limit group. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setGate(FullSyncGate gate) {
+        this.gate = gate;
+    }
+
+    /**
+     * Platforms whose full sync costs much more than a regular poll (paged lists, family reads). Elsewhere every poll
+     * reads the whole list in a request or two, so there is nothing to gate.
+     */
+    private static final java.util.Set<com.cya.adapters.SourceType> GATED = java.util.EnumSet.of(
+            com.cya.adapters.SourceType.WORKDAY, com.cya.adapters.SourceType.ORACLE,
+            com.cya.adapters.SourceType.ICIMS, com.cya.adapters.SourceType.SMARTRECRUITERS);
+
     /**
      * @param dryRun fetch and run the pipeline read-only: no conditional request (always get the full list),
      *               no writes to jobs, company_sources or poll_runs
@@ -84,6 +112,7 @@ public class PollWorker {
         long t0 = System.nanoTime();
         // Every request an adapter makes waits for its host's (and platform's) token bucket, and is counted.
         var http = new RateLimitedHttp(this.http, rateLimiter);
+        String gatedHost = null;
         FetchResult result;
         Map<String, JobStore.Existing> existing = Map.of();
         DetailPlanner planner = null;
@@ -95,13 +124,37 @@ public class PollWorker {
             existing = pipeline.existing(source.id());
             planner = new DetailPlanner(existing, source.neverSynced(), classifier, details.backlogPerPoll());
             fullSync = dryRun || fullSyncDue(source);
+            if (fullSync && !dryRun && gate != null && GATED.contains(source.type())) {
+                String host = adapter.apiHost(source.config());
+                if (host != null) {
+                    host = host.toLowerCase(java.util.Locale.ROOT);
+                    if (source.neverSynced()) {
+                        gate.startBaseline(host); // admission reserved the slot
+                        gatedHost = host;
+                    } else if (gate.tryStartFull(host)) {
+                        gatedHost = host;
+                    } else {
+                        fullSync = false; // group busy: a regular poll now, the full sync on a later poll
+                    }
+                    // a full sync is paced at 80% of its host's limit: the tenant never goes above it
+                    if (gatedHost != null) http = new RateLimitedHttp(this.http, rateLimiter, gate.share(gatedHost));
+                }
+            } else if (source.neverSynced() && !dryRun && gate != null) {
+                // Ungated first syncs (Jobvite, Workable, BambooHR...) are a request or two each, but many run at once
+                // on one shared host (jobs.jobvite.com): one pacer for all of them keeps that host under 80%.
+                http = new RateLimitedHttp(this.http, rateLimiter, baselinePacer());
+            }
             // Regular polls are restricted to the IT families; full syncs read all of them, with the scope as a hint.
             FetchContext.Scope scope = null;
             var stored = sources.itScope(source.id());
             var ids = ItScopeLearner.itIds(stored);
             if (!ids.isEmpty()) scope = new FetchContext.Scope(stored.path("facet").asText(), ids);
             kind = source.neverSynced() ? Kind.BASELINE : fullSync ? Kind.FULL : scope != null ? Kind.SCOPED : Kind.REGULAR;
-            result = adapter.fetch(source, new FetchContext(http, !dryRun, true, planner, fullSync, scope));
+            try {
+                result = adapter.fetch(source, new FetchContext(http, !dryRun, true, planner, fullSync, scope));
+            } finally {
+                if (gatedHost != null) gate.finish(gatedHost, source.neverSynced());
+            }
         } catch (IllegalArgumentException e) {
             result = new FetchResult.Failure("bad source config: " + e.getMessage(), false, null, null);
         } catch (RuntimeException e) {
@@ -132,7 +185,7 @@ public class PollWorker {
     private boolean fullSyncDue(CompanySource s) {
         if (s.neverSynced()) return true;
         Instant last = sources.lastFullSync(s.id());
-        return last == null || last.isBefore(Instant.now().minus(details.fullSyncInterval()));
+        return last == null || last.isBefore(Instant.now().minus(details.fullSyncInterval(s.tier())));
     }
 
     private PollOutcome notModified(CompanySource s, PollContext c) {

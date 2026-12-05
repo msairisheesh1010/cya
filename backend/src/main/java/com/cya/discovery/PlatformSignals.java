@@ -69,7 +69,7 @@ public final class PlatformSignals {
                             "site", m.group(3))),
             // Workday: https://capitalone.wd12.myworkdayjobs.com/en-US/Capital_One/job/...
             new Rule(Platform.WORKDAY, Pattern.compile(
-                    "https?://([a-z0-9-]+)\\.(wd\\d+)\\.myworkdayjobs\\.com/([A-Za-z0-9_-]+)(?:/([A-Za-z0-9_-]+))?", I),
+                    "https?://([a-z0-9-]+)\\.(wd\\d+)\\.myworkdayjobs\\.com/([A-Za-z0-9_-]+)(?:/([A-Za-z0-9_-]+))?(?=$|[/?#])", I),
                     m -> {
                         String site = LOCALE.matcher(m.group(3)).matches() ? m.group(4) : m.group(3);
                         if (site == null || NOT_A_WORKDAY_SITE.contains(site.toLowerCase(Locale.ROOT))) return null;

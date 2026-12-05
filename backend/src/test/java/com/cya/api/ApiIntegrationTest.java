@@ -457,4 +457,16 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.search.documents", is(6)))
                 .andExpect(jsonPath("$.projectedLoad[0].host").exists());
     }
+
+    @Test
+    void discoveryTriggerNeedsThePollingProcess() throws Exception {
+        // this context doesn't poll (API-only): it holds no network lock, so it must not crawl or validate
+        mvc.perform(get("/api/admin/discovery"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state", is("IDLE")));
+        mvc.perform(post("/api/admin/discovery/crawl"))
+                .andExpect(status().isConflict())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("./cya run")));
+        mvc.perform(get("/api/admin/discovery")).andExpect(jsonPath("$.state", is("IDLE")));
+    }
 }

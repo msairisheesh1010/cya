@@ -29,6 +29,10 @@ class WorkdayAdapterTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-03T18:00:00Z"), ZoneOffset.UTC);
     private final WorkdayAdapter adapter = new WorkdayAdapter(JSON, clock);
 
+    {
+        adapter.familyReadMin = 0; // the fixtures are small; the small-tenant rule has its own test
+    }
+
     /** The recorded first page, with `total` and the postings replaced. */
     private static String page(int total, int from, int count) throws Exception {
         ObjectNode root = (ObjectNode) JSON.readTree(fixture("workday/capitalone_jobs_page.json"));
@@ -395,5 +399,17 @@ class WorkdayAdapterTest {
 
         facets.remove(2); // without states: workerSubType (covers it), never the 55 locations
         assertThat(adapter.split(facets, applied, 2000).param()).isEqualTo("workerSubType");
+    }
+
+    @Test
+    void aSmallTenantIsReadPlainlyWithoutFamilies() throws Exception {
+        var small = new WorkdayAdapter(JSON, clock); // default: family reads above 200 jobs
+        var http = new RoutedHttp().on((u, b) -> b.contains("\"appliedFacets\":{}"), 200,
+                slicePage(3, "x", 0, 3, families("tech:2", "stores:1")), null);
+        var r = (FetchResult.Success) small.fetch(source(SourceType.WORKDAY, CONFIG, null),
+                new FetchContext(http, true, true, Details.NONE, true));
+        assertThat(r.jobs()).hasSize(3).allMatch(j -> j.extra(RawJob.Extra.FAMILY_ID) == null);
+        assertThat(http.count("POST", LIST)).isEqualTo(1);
+        assertThat(r.complete()).isTrue();
     }
 }

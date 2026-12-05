@@ -103,11 +103,18 @@ public class DiscoveryRepository {
         return inserted;
     }
 
+    /** Boards found by Phase 1b (Greenhouse, Lever, Ashby): the `discover` command handles only these. */
+    static final List<String> PHASE_1B = List.of("GREENHOUSE", "LEVER", "ASHBY");
+
     public int countValidatable(int maxAttempts) {
+        return countValidatable(maxAttempts, PHASE_1B);
+    }
+
+    public int countValidatable(int maxAttempts, Collection<String> types) {
         return jdbc.sql("""
                         SELECT count(*) FROM discovered_boards
-                        WHERE status = 'PENDING' OR (status = 'ERROR' AND attempts < ?)
-                        """).param(maxAttempts).query(Integer.class).single();
+                        WHERE (status = 'PENDING' OR (status = 'ERROR' AND attempts < :max)) AND ats IN (:types)
+                        """).param("max", maxAttempts).param("types", types).query(Integer.class).single();
     }
 
     /** Boards to validate, round-robin across ATSs (so --limit samples all three), oldest first. */
@@ -116,7 +123,7 @@ public class DiscoveryRepository {
                         SELECT id, ats, token FROM (
                             SELECT id, ats, token, row_number() OVER (PARTITION BY ats ORDER BY id) AS rn
                             FROM discovered_boards
-                            WHERE status = 'PENDING' OR (status = 'ERROR' AND attempts < ?)
+                            WHERE (status = 'PENDING' OR (status = 'ERROR' AND attempts < ?)) AND ats IN ('GREENHOUSE', 'LEVER', 'ASHBY')
                         ) b
                         ORDER BY rn, ats
                         LIMIT ?
@@ -140,7 +147,7 @@ public class DiscoveryRepository {
     public List<ValidBoard> validUnregistered() {
         return jdbc.sql("""
                         SELECT id, ats, token, company_name FROM discovered_boards
-                        WHERE status = 'VALID' AND source_id IS NULL ORDER BY id
+                        WHERE status = 'VALID' AND source_id IS NULL AND ats IN ('GREENHOUSE', 'LEVER', 'ASHBY') ORDER BY id
                         """)
                 .query((rs, n) -> new ValidBoard(rs.getLong(1), SourceType.valueOf(rs.getString(2)), rs.getString(3),
                         rs.getString(4)))
@@ -182,8 +189,116 @@ public class DiscoveryRepository {
         return jdbc.sql("""
                         SELECT id FROM company_sources
                         WHERE origin = 'DISCOVERY' AND last_success_at IS NULL AND status IN ('ACTIVE', 'DEGRADED')
+                          AND source_type IN ('GREENHOUSE', 'LEVER', 'ASHBY')
                         ORDER BY id
                         """).query(Long.class).list();
+    }
+
+    // ------------------------------------------------------------------ enterprise boards (Phase 5b)
+
+    /** An enterprise board: {@code key} is its source key (or sfclassic:... for SuccessFactors classic sites). */
+    public record EnterpriseBoard(long id, SourceType type, String key, String configJson) {}
+
+    /** A validated board ready to register. */
+    public record ValidEnterpriseBoard(long id, SourceType type, String key, String configJson, String companyName,
+                                       String nameSource, Integer usJobs, String careersUrl) {}
+
+    /** Inserts boards not seen before (by source key); returns how many were new. Idempotent. */
+    public int addEnterpriseBoards(SourceType type, java.util.Map<String, String> configJsonByKey, String crawl) {
+        if (configJsonByKey.isEmpty()) return 0;
+        int[][] counts = template.batchUpdate("""
+                        INSERT INTO discovered_boards (ats, token, first_crawl, config) VALUES (?, ?, ?, CAST(? AS jsonb))
+                        ON CONFLICT (ats, token) DO NOTHING
+                        """, new ArrayList<>(configJsonByKey.entrySet()), 500,
+                (ps, e) -> {
+                    ps.setString(1, type.name());
+                    ps.setString(2, e.getKey());
+                    ps.setString(3, crawl);
+                    ps.setString(4, e.getValue());
+                });
+        int inserted = 0;
+        for (int[] batch : counts) for (int c : batch) inserted += Math.max(c, 0);
+        return inserted;
+    }
+
+    /** Enterprise boards to validate, round-robin across platforms (so --limit samples every platform). */
+    public List<EnterpriseBoard> enterpriseBoardsToValidate(int limit, int maxAttempts, Collection<String> types) {
+        return jdbc.sql("""
+                        SELECT id, ats, token, config::text FROM (
+                            SELECT id, ats, token, config, row_number() OVER (PARTITION BY ats ORDER BY id) AS rn
+                            FROM discovered_boards
+                            WHERE (status = 'PENDING' OR (status = 'ERROR' AND attempts < :max)) AND ats IN (:types)
+                        ) b
+                        ORDER BY rn, ats
+                        LIMIT :limit
+                        """)
+                .param("max", maxAttempts).param("types", types).param("limit", limit)
+                .query((rs, n) -> new EnterpriseBoard(rs.getLong(1), SourceType.valueOf(rs.getString(2)),
+                        rs.getString(3), rs.getString(4)))
+                .list();
+    }
+
+    public void validatedEnterprise(long id, String status, Integer jobCount, Integer usJobs, String name,
+                                    String nameSource, String error, String configJson, long requests) {
+        jdbc.sql("""
+                        UPDATE discovered_boards SET status = :status, job_count = :jobs, us_job_count = :us,
+                            company_name = COALESCE(:name, company_name), name_source = COALESCE(:nameSource, name_source),
+                            error = :error, config = COALESCE(CAST(:config AS jsonb), config),
+                            requests = coalesce(requests, 0) + :requests, attempts = attempts + 1, validated_at = now()
+                        WHERE id = :id
+                        """)
+                .param("status", status).param("jobs", jobCount).param("us", usJobs).param("name", name)
+                .param("nameSource", nameSource).param("error", truncate(error)).param("config", configJson)
+                .param("requests", (int) requests).param("id", id)
+                .update();
+    }
+
+    public List<ValidEnterpriseBoard> validEnterpriseUnregistered(Collection<String> types) {
+        return jdbc.sql("""
+                        SELECT id, ats, token, config::text, company_name, name_source, us_job_count
+                        FROM discovered_boards
+                        WHERE status = 'VALID' AND source_id IS NULL AND ats IN (:types) ORDER BY id
+                        """)
+                .param("types", types)
+                .query((rs, n) -> new ValidEnterpriseBoard(rs.getLong(1), SourceType.valueOf(rs.getString(2)),
+                        rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
+                        (Integer) rs.getObject(7), null))
+                .list();
+    }
+
+    /**
+     * Adds a valid enterprise board as a QUEUED COLD source: its first sync waits for BaselineAdmission. A board
+     * whose source key is already registered (seeded or added by URL) is linked instead.
+     */
+    @Transactional
+    public Registration registerQueued(ValidEnterpriseBoard b, String sourceKey, String careersUrl) {
+        Optional<Long> existing = jdbc.sql("SELECT id FROM company_sources WHERE source_key = ?").param(sourceKey)
+                .query(Long.class).optional();
+        boolean created = existing.isEmpty();
+        long sourceId = existing.orElseGet(() -> {
+            long companyId = jdbc.sql("""
+                            INSERT INTO companies (name, domain, careers_url, detected_platform, name_source)
+                            VALUES (?, NULL, ?, ?, ?) RETURNING id
+                            """)
+                    .params(b.companyName(), careersUrl, b.type().name(), b.nameSource())
+                    .query(Long.class).single();
+            return jdbc.sql("""
+                            INSERT INTO company_sources (company_id, source_key, source_type, config, poll_tier,
+                                                         next_poll_at, origin, status, us_jobs_estimate)
+                            VALUES (?, ?, ?, CAST(? AS jsonb), 'COLD', now(), 'DISCOVERY', 'QUEUED', ?)
+                            RETURNING id
+                            """)
+                    .params(companyId, sourceKey, b.type().name(), b.configJson(), b.usJobs())
+                    .query(Long.class).single();
+        });
+        jdbc.sql("UPDATE discovered_boards SET source_id = ? WHERE id = ?").params(sourceId, b.id()).update();
+        return new Registration(sourceId, created);
+    }
+
+    /** Index query keys already searched for an enterprise query (for the report: Oracle suffixes). */
+    public List<String> searchedQueries(String like) {
+        return jdbc.sql("SELECT DISTINCT domain FROM discovery_pages WHERE domain LIKE ? ORDER BY 1").param(like)
+                .query(String.class).list();
     }
 
     static String truncate(String s) {

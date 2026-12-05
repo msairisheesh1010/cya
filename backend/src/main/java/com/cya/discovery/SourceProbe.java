@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 
 import java.net.URI;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -38,16 +39,32 @@ public class SourceProbe {
     public enum Status { VALID, EMPTY, NOT_FOUND, ERROR }
 
     /**
-     * @param jobCount   jobs the platform reports (all countries)
-     * @param usJobCount US jobs, when the probe can tell (null = unknown)
-     * @param partial    true if jobCount is a lower bound (first page only)
+     * @param jobCount    jobs the platform reports (all countries)
+     * @param usJobCount  US jobs, when the probe can tell (null = unknown)
+     * @param partial     true if jobCount is a lower bound (first page only)
+     * @param usEstimated true if usJobCount is extrapolated from a sample page (no country facet)
+     * @param companyName the company name the platform gives with its jobs (SmartRecruiters, Workable), or null
+     * @param samplePaths up to 3 jobs' paths (Workday: their details name the hiring organization), or empty
      */
     public record Result(Status status, Integer jobCount, Integer usJobCount, boolean partial, String error,
-                         long requests) {
+                         long requests, boolean usEstimated, String companyName, List<String> samplePaths) {
+
+        public Result(Status status, Integer jobCount, Integer usJobCount, boolean partial, String error, long requests) {
+            this(status, jobCount, usJobCount, partial, error, requests, false, null, List.of());
+        }
+
         static Result error(Status s, String error, long requests) {
             return new Result(s, null, null, false, error, requests);
         }
+
+        Result with(String companyName, List<String> samplePaths) {
+            return new Result(status, jobCount, usJobCount, partial, error, requests, usEstimated, companyName,
+                    samplePaths == null ? List.of() : samplePaths);
+        }
     }
+
+    /** Jobs read to estimate the US share of a Workday tenant without a country facet. */
+    static final int US_SAMPLE = 20;
 
     private static final Pattern ICIMS_JOB = Pattern.compile("/jobs/(\\d+)/");
 
@@ -69,7 +86,12 @@ public class SourceProbe {
     }
 
     public Result probe(SourceType type, Map<String, String> config) {
-        var limited = new RateLimitedHttp(http, rateLimiter);
+        return probe(type, config, null);
+    }
+
+    /** @param pacer shared by concurrent probes so their combined rate stays under its share (null = host bucket only) */
+    public Result probe(SourceType type, Map<String, String> config, com.cya.polling.HostPacer pacer) {
+        var limited = new RateLimitedHttp(http, rateLimiter, pacer);
         try {
             return switch (type) {
                 case WORKDAY -> workday(limited, config);
@@ -85,21 +107,73 @@ public class SourceProbe {
     private Result workday(RateLimitedHttp h, Map<String, String> c) throws Exception {
         URI uri = URI.create("https://" + c.get("host") + "/wday/cxs/" + c.get("tenant") + "/" + c.get("site") + "/jobs");
         var res = h.post(uri, Map.of("Accept", "application/json"),
-                "{\"appliedFacets\":{},\"limit\":1,\"offset\":0,\"searchText\":\"\"}");
+                "{\"appliedFacets\":{},\"limit\":3,\"offset\":0,\"searchText\":\"\"}");
         Result bad = failure(res, h);
         if (bad != null) return bad;
         JsonNode root = json.readTree(res.body());
         int total = root.path("total").asInt(0);
-        Integer us = null;
-        for (JsonNode f : root.path("facets")) {
-            if (!"locationCountry".equals(f.path("facetParameter").asText())) continue;
-            us = 0;
-            for (JsonNode v : f.path("values")) {
-                if (v.path("descriptor").asText("").startsWith("United States")) us += v.path("count").asInt(0);
+        // three jobs (same single request): the company name is the part of their hiring organizations they share
+        List<String> sample = new java.util.ArrayList<>();
+        for (JsonNode j : root.path("jobPostings")) {
+            String path = j.path("externalPath").asText(null);
+            if (path != null && sample.size() < 3) sample.add(path);
+        }
+        Integer us = usFromCountryFacet(root.path("facets"));
+        boolean estimated = false;
+        if (us == null && total > 0) {
+            // No country facet (CVS, Capital One): extrapolate from the locations of the first jobs.
+            var page = h.post(uri, Map.of("Accept", "application/json"),
+                    "{\"appliedFacets\":{},\"limit\":" + US_SAMPLE + ",\"offset\":0,\"searchText\":\"\"}");
+            if (failure(page, h) == null) {
+                int seen = 0, inUs = 0;
+                for (JsonNode j : json.readTree(page.body()).path("jobPostings")) {
+                    String loc = j.path("locationsText").asText("");
+                    String path = j.path("externalPath").asText("");
+                    // "2 Locations" says nothing; the path starts with the primary location ("/job/Austin-TX/...")
+                    if (loc.matches("\\d+ Locations?")) loc = path.replaceAll("^/job/([^/]+)/.*$", "$1").replace('-', ' ');
+                    seen++;
+                    if (isUs(loc)) inUs++;
+                }
+                if (seen > 0) {
+                    us = (int) Math.round((double) total * inUs / seen);
+                    if (inUs > 0 && us == 0) us = 1;
+                    estimated = true;
+                }
             }
         }
         // Workday caps a search at 2,000: the real count is at least that
-        return counted(total, us, total >= 2000, h);
+        Result r = counted(total, us, total >= 2000, h);
+        return new Result(r.status(), r.jobCount(), r.usJobCount(), r.partial(), null, h.requests(), estimated, null, sample);
+    }
+
+    /** US jobs from a Workday country facet, wherever it sits (Location_Country, locationCountry, in a group). */
+    static Integer usFromCountryFacet(JsonNode facets) {
+        Integer us = null;
+        for (JsonNode f : facets) {
+            String param = f.path("facetParameter").asText("").toLowerCase(java.util.Locale.ROOT);
+            for (JsonNode v : f.path("values")) {
+                if (v.has("values")) {
+                    Integer nested = usFromCountryFacet(json(v));
+                    if (nested != null) us = (us == null ? 0 : us) + nested;
+                } else if (param.contains("country")) {
+                    if (us == null) us = 0;
+                    if (v.path("descriptor").asText("").startsWith("United States")) us += v.path("count").asInt(0);
+                }
+            }
+        }
+        return us;
+    }
+
+    private static JsonNode json(JsonNode single) {
+        return com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode().add(single);
+    }
+
+    private boolean isUs(String location) {
+        try {
+            return normalizer.normalize(new RawJob("x", "x", "https://x", location, null, null, null, Map.of())).us();
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private Result oracle(RateLimitedHttp h, Map<String, String> c) throws Exception {
@@ -137,14 +211,16 @@ public class SourceProbe {
         return switch (r) {
             case FetchResult.Success s -> {
                 int us = 0;
+                String company = null;
                 for (RawJob raw : s.jobs()) {
+                    if (company == null) company = raw.extra(RawJob.Extra.COMPANY_NAME);
                     try {
                         if (normalizer.normalize(raw).us()) us++;
                     } catch (RuntimeException ignored) {
                         // one malformed posting doesn't invalidate the source
                     }
                 }
-                yield counted(s.jobs().size(), us, !s.complete(), h);
+                yield counted(s.jobs().size(), us, !s.complete(), h).with(company, List.of());
             }
             case FetchResult.Failure f -> Result.error(f.retryable() ? Status.ERROR : Status.NOT_FOUND, f.reason(), h.requests());
             case FetchResult.NotModified nm -> Result.error(Status.ERROR, "unexpected 304", h.requests());

@@ -124,6 +124,67 @@ cd backend
 - **Report sections:** companies by platform, jobs per company (tier, steady and full-sync requests),
   learned IT scopes, unresolved companies (Phase 6), and per-host and per-platform load.
 
+### Enterprise discovery (Common Crawl)
+```bash
+./cya discover-enterprise --limit=200      # test run: crawl, validate up to 200 boards, queue, pace first syncs, report
+./cya discover-enterprise                  # full run (resumable; re-running skips index pages and boards already done)
+./cya discover-enterprise --only=WORKDAY   # one platform (WORKDAY, ORACLE, ICIMS, SMARTRECRUITERS, JOBVITE, WORKABLE, BAMBOOHR, SUCCESSFACTORS)
+./cya discover-enterprise --skip-crawl     # validate/register/sync what is already found
+./cya discover-enterprise --no-sync        # queue valid boards; the running server admits them
+./cya discover-enterprise --sync-minutes=240  # how long the command paces first syncs before handing over (default 120)
+./cya discover-enterprise --report         # print the report only
+./cya discover-enterprise --rename-preview # clean all stored company names again with today's rules (no network): list changes
+./cya discover-enterprise --rename         # ... and apply them (renamed companies' jobs are re-indexed by a running server)
+```
+- **What is searched** (`cya.discovery.enterprise`): `*.myworkdayjobs.com` / `*.myworkdaysite.com`
+  (tenant, wdN, site), Oracle Candidate Experience URLs on `*.oraclecloud.com` (host + siteNumber; if the domain
+  is too big for the index, the regional suffixes `fa.*` listed in the config are searched instead, and the
+  report lists them), `careers-*.icims.com`, `jobs.smartrecruiters.com/{company}`, `jobs.jobvite.com/{company}`,
+  `apply.workable.com/{account}`, `*.bamboohr.com/careers` and SuccessFactors career sites.
+- **SuccessFactors classic links** (`career?company=X`) get one fingerprinter fetch to find the RMK site.
+  Sites without RMK are `UNSUPPORTED`: counted in the report, never polled.
+- **Validation:** one light fetch per board (robots.txt respected) that also reads its US share. Boards with
+  0 US jobs are `NO_US` and not registered. Where the probe can't tell the US share (Oracle without a country
+  facet, iCIMS), the first sync decides: a discovered source whose first sync finds no US job is `DISABLED`
+  and its board `NO_US`. All validations together are paced under 80% of every host and platform. Outcomes: `VALID`, `NO_US`, `EMPTY`, `NOT_FOUND`, `BLOCKED_ROBOTS`,
+  `UNSUPPORTED`, `ERROR`.
+- **Company names:** Workday uses the words the `hiringOrganization` of 3 jobs share (codes and legal suffixes
+  stripped: "AllianceBernstein Investments Taiwan" + "AllianceBernstein L.P." -> "AllianceBernstein"; a plant
+  named by one job is not the company), then the site name; SmartRecruiters and Workable use the platform's company name; others the careers page title
+  (`og:site_name` or `<title>`, with "Careers", "Jobs", "External", "Powered by ..." removed). Only legal forms
+  are removed from names (Inc, LLC, Ltd, Corp, LP, GmbH, SE, KG, N.A., Pty Ltd, "Co. Ltd", "& Co. KG"), never
+  "Company" or "of America" ("The Weather Company", "Bank of America"). The tenant ID is
+  the fallback. `companies.name_source` records which one was used.
+- **Index outages:** each index page is retried with backoff. After 3 pages in a row fail, the crawl stops with
+  `COMMON CRAWL INDEX UNAVAILABLE` (exit code 3 if nothing is left to validate) instead of looping. Re-run later.
+
+**Pacing first syncs.** Valid boards are registered as `QUEUED` (never polled). `BaselineAdmission` (every
+minute in a running server, and inside the command) moves them to `ACTIVE`, most US jobs first, per rate-limit
+group (a platform with an aggregate limit, e.g. all Workday tenants, else one host):
+- Each full sync is paced at 80% of its host's limit, so a group fits
+  `slots = (80% x group limit - regular polls) / pace` full syncs at once. One slot is kept for daily full syncs.
+- At most `cya.discovery.admission.max-per-hour` (60) first syncs start per group per hour (BambooHR: 180, set in
+  `max-per-hour-by-group`: one company per subdomain, about 1% platform load), and their estimated
+  requests must fit the hour's spare budget (the first one always does).
+- Nothing is admitted while regular polls already use the group's 80%.
+- Small Workday tenants (200 jobs or fewer) are read in full, without job-family reads or an IT scope.
+- In `run`, admission runs every `cya.discovery.admission.interval` (1m). A group with one slot admits at most one
+  first sync per run, so to reach a cap above 60/h shorten it (e.g. `CYA_DISCOVERY_ADMISSION_INTERVAL=20s` for 180/h).
+
+**Discovery inside `./cya run`.** `run` holds the network lock, so `discover-enterprise` can't start beside it.
+Instead `run` crawls, validates and registers by itself: every Sunday at 03:00 (`cya.discovery.background.cron`)
+and on demand:
+```bash
+curl -s -XPOST localhost:8081/api/admin/discovery/crawl   # 202 started; 409 if one runs or the process doesn't poll
+curl -s localhost:8081/api/admin/discovery                # state, crawl/validate/register counts, groups
+```
+It reads the index pages not read yet (and new crawls), validates the new boards, and registers the valid ones as
+`QUEUED`; admission then starts their first syncs as usual. Validation shares the run's rate limiter and reserves
+`cya.discovery.background.share` (10%) of each group whose boards it validates: the reservation counts as steady
+load, so polling, full syncs, first syncs and validation stay under 80% together. A group without 10% to spare
+is skipped and its boards stay `PENDING` until the next run. The crawl only queries index.commoncrawl.org, which
+polling never uses. The API-only server refuses the trigger (409): it holds no lock.
+
 ### Paging and per-job details
 | Platform | List | Newest-first forced? | Regular poll |
 |---|---|---|---|
@@ -147,7 +208,7 @@ Every poll is recorded in `poll_runs.poll_kind`:
 | Kind | When | Reads | Closes jobs? |
 |---|---|---|---|
 | `BASELINE` | first poll of a source | everything | — |
-| `FULL` | every `cya.polling.details.full-sync-interval` (24 h) | everything, one job family at a time | yes |
+| `FULL` | every 24 h for HOT/WARM, 7 days for COLD (`full-sync-interval`, `full-sync-interval-cold`); Workday/Oracle/iCIMS/SmartRecruiters full syncs wait for a free slot in `FullSyncGate`, else a regular poll runs | everything, one job family at a time | yes |
 | `SCOPED` | HOT/WARM/COLD polls of a source with a learned IT scope | only the IT job families | no |
 | `REGULAR` | HOT/WARM/COLD polls of other sources | the platform's regular poll (table above) | if the list was complete |
 
@@ -238,6 +299,8 @@ The report lists 30 random titles per category and 30 random non-IT titles, for 
 | `GET/POST /api/saved-searches`, `GET/PUT/DELETE /api/saved-searches/{id}` | Saved searches: `name`, `query`, `filters` (same keys as `/api/jobs`), `alertsEnabled` |
 | `GET /api/stream` | Server-Sent Events: `new-job` events (JobSummary JSON) plus a heartbeat comment every 25s |
 | `GET /api/admin/sources` | Sources with open / open-IT job counts. Filters: `type`, `status`, `tier`, `q`, `page`, `size` |
+| `GET /api/admin/discovery` | The current or last in-process discovery run: state, crawl / validate / register counts, groups validated and deferred |
+| `POST /api/admin/discovery/crawl` | Starts crawl + validate + register inside `./cya run` (202); 409 if one is running or the process doesn't poll |
 | `GET /api/admin/stats` | Jobs, sources by tier and status, new IT jobs (1h/24h/7d), polls in the last hour, index state, projected per-host load |
 | `POST /api/dev/emit-test-job` | Only with `CYA_DEV_ENABLED=true`: sends a fake `new-job` event, to test the live feed |
 | `GET /api/health` | 503 if Postgres or Meilisearch is down |
@@ -278,6 +341,19 @@ curl localhost:8081/api/health
 ```
 `/api/health` returns **503** with `"status":"DEGRADED"` if Postgres or Meilisearch is down.
 
+## One network-heavy command at a time
+`run`, `poll-once`, `discover`, `discover-enterprise` (including `--rename` and `--rename-workday`) and
+`resolve`, and a plain `./cya` with `CYA_POLLING_ENABLED=true`, take a Postgres advisory lock at startup and
+hold it until they exit. Each process has its own rate limiters and 80% pacers, so two at once could together go
+over a host's limit. A second one stops before it sends anything, with exit code 4 and the holder's name:
+```
+Cannot start 'poll-once': another network-heavy Cya command is running: cya discover-enterprise pid=4242
+started=2026-12-04 03:12, connected since 2026-12-04 03:12 from local. ...
+```
+Not locked: the API-only server (`./cya`), `classify`, `reindex`, and read-only runs (`--report`,
+`--rename-preview`, `discover --retier`). The lock lives on a database session, so a crashed command never
+leaves it behind. To see the holder: `SELECT application_name FROM pg_stat_activity WHERE application_name LIKE 'cya %';`
+
 ## Common commands
 | What | Command |
 |---|---|
@@ -316,12 +392,20 @@ Polling knobs (tiers, jitter, backoff, per-host rate limits, concurrency) are un
 | `cya.search.flush-interval` | 30s | Safety-net flush of rows changed outside polls |
 | `cya.search.purge-cron` | 04:30 daily | Remove jobs closed more than 30 days ago from the index |
 | `cya.polling.lease` | 2h | A claimed source isn't claimed again for this long. It must be longer than the longest full sync (a big Workday tenant takes up to ~80 min) |
-| `cya.polling.details.full-sync-interval` | 24h | How often a source reads its complete list (FULL poll) |
+| `cya.polling.details.full-sync-interval` | 24h | How often a HOT/WARM source reads its complete list (FULL poll) |
+| `cya.polling.details.full-sync-interval-cold` | 7d | Same for COLD sources |
 | `cya.polling.tiering.frequency-min-age` | 7d | A source must be this old before its posting frequency counts |
 | `cya.discovery.crawls` | 4 | Recent Common Crawl indexes to read |
 | `cya.discovery.request-timeout` | 90s | CDX requests are slow |
 | `cya.discovery.max-page-attempts` / `max-token-attempts` | 5 / 3 | Retries before giving up on an index page or a board |
 | `cya.discovery.validation-concurrency` | 6 | Concurrent validations per ATS (the host rate limit still applies) |
+| `cya.discovery.admission.max-utilization` | 0.8 | Share of a host/platform limit that regular polls plus full syncs may use |
+| `cya.discovery.admission.max-per-hour` | 60 | First syncs started per rate-limit group per hour |
+| `cya.discovery.background.enabled` | `true` | Weekly in-process discovery in `./cya run` |
+| `cya.discovery.background.cron` | `0 0 3 * * SUN` | When it runs (local time) |
+| `cya.discovery.background.share` | `0.1` | Share of each rate-limit group reserved while validating its boards |
+| `cya.discovery.admission.max-per-hour-by-group` | `[.bamboohr.com]: 180` | Per-group override of the cap above (key = the group in the admission log). Only a cap: the 80% checks and the hourly request budget still apply |
+| `cya.discovery.admission.interval` | 1m | How often queued sources are considered |
 
 Re-tiering runs once right after a source's first sync, and daily at 04:15 (`cya.polling.retier-cron`).
 The thresholds are sized so the steady-state polling load stays under 80% of every host's rate limit, and

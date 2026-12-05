@@ -19,7 +19,7 @@ class CostAwareTieringTest {
     private static final PollingProperties.HostLimit WORKDAY = new PollingProperties.HostLimit(5.0, 5);
     private final PollingProperties polling = PollTimingTest.props(new PollingProperties.RateLimit(2.0, 2,
             Map.of(".myworkdayjobs.com", TENANT), Map.of(".myworkdayjobs.com", WORKDAY)));
-    private final DetailProperties details = new DetailProperties(200, Duration.ofHours(24));
+    private final DetailProperties details = new DetailProperties(200, Duration.ofHours(24), null);
     private final HostRateLimiter limiter = new HostRateLimiter(polling);
     private final TierManager tiers = new TierManager(null, null, polling, null, limiter, details);
 

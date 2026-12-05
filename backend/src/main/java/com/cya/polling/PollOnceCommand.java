@@ -53,7 +53,7 @@ public class PollOnceCommand {
         final SourceType typeFilter = type;
 
         List<CompanySource> selected = sources.findAll().stream()
-                .filter(s -> s.status() != SourceStatus.DISABLED)
+                .filter(s -> s.status() != SourceStatus.DISABLED && s.status() != SourceStatus.QUEUED)
                 .filter(s -> typeFilter == null || s.type() == typeFilter)
                 .filter(s -> companyFilter == null || s.sourceKey().contains(companyFilter)
                         || s.companyName().toLowerCase(Locale.ROOT).contains(companyFilter))

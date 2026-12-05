@@ -21,8 +21,8 @@ import java.util.Map;
  * <ul>
  *   <li><b>steady</b>: requests of one HOT/WARM/COLD poll: the median of its SCOPED/REGULAR polls over the last
  *       7 days. Without any yet, an estimate: the learned IT scope's list pages, or the whole list's pages.</li>
- *   <li><b>full</b>: requests of the daily full sync (median of FULL polls, else the baseline: an upper bound,
- *       it includes the detail backlog), amortized over the full-sync interval.</li>
+ *   <li><b>full</b>: requests of a full sync (median of FULL polls, else the baseline: an upper bound,
+ *       it includes the detail backlog), amortized over the tier's full-sync interval (daily, weekly for COLD).</li>
  * </ul>
  * Baseline polls never count as steady state.
  */
@@ -35,7 +35,12 @@ public class PollCost {
 
         /** Requests per second this source needs at a given tier. */
         public double need(PollTier t, PollingProperties polling, DetailProperties details) {
-            return steadyRequests / polling.tiers().of(t).toSeconds() + fullRequests / details.fullSyncInterval().toSeconds();
+            return steadyNeed(t, polling) + fullRequests / details.fullSyncInterval(t).toSeconds();
+        }
+
+        /** Requests per second of the regular (non-full) polls alone. */
+        public double steadyNeed(PollTier t, PollingProperties polling) {
+            return steadyRequests / polling.tiers().of(t).toSeconds();
         }
     }
 
@@ -44,11 +49,24 @@ public class PollCost {
     private final HostRateLimiter rateLimiter;
     private final ObjectMapper json;
 
-    public PollCost(JdbcClient jdbc, AdapterRegistry adapters, HostRateLimiter rateLimiter, ObjectMapper json) {
+    private final DetailProperties details;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PollCost(JdbcClient jdbc, AdapterRegistry adapters, HostRateLimiter rateLimiter, ObjectMapper json,
+                    DetailProperties details) {
         this.jdbc = jdbc;
         this.adapters = adapters;
         this.rateLimiter = rateLimiter;
         this.json = json;
+        this.details = details;
+    }
+
+    public PollCost(JdbcClient jdbc, AdapterRegistry adapters, HostRateLimiter rateLimiter, ObjectMapper json) {
+        this(jdbc, adapters, rateLimiter, json, new DetailProperties(200, null, null));
+    }
+
+    public DetailProperties details() {
+        return details;
     }
 
     private volatile List<SourceCost> cached;
