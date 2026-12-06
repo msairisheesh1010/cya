@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Enterprise discovery inside {@code ./cya run}: crawl the Common Crawl index, validate the new boards, register the
- * valid ones as QUEUED. The run's own admission then starts their first syncs, as it does for every queued source.
+ * valid ones as QUEUED. Phase 1b's Greenhouse / Lever / Ashby pages are read the same way (same reservation, pacing
+ * and QUEUED registration), since {@code ./cya discover} can't run beside {@code run}. The run's own admission then starts their first syncs, as it does for every queued source.
  *
  * <p>Why in-process: {@code run} holds the network lock, so a separate {@code discover-enterprise} cannot start
  * beside it, and if it could, its rate limiters would not see the run's polls. Here validation shares the run's
@@ -54,12 +55,24 @@ public class BackgroundDiscovery {
     public record Status(State state, String trigger, Instant startedAt, Instant finishedAt,
                          EnterpriseDiscovery.CrawlStats crawl, EnterpriseDiscovery.ValidateStats validate,
                          EnterpriseDiscovery.RegisterStats register, List<String> validatedGroups,
-                         List<String> deferredGroups, String error) {
+                         List<String> deferredGroups, String error, AtsStats ats) {
+
+        public Status(State state, String trigger, Instant startedAt, Instant finishedAt,
+                      EnterpriseDiscovery.CrawlStats crawl, EnterpriseDiscovery.ValidateStats validate,
+                      EnterpriseDiscovery.RegisterStats register, List<String> validatedGroups,
+                      List<String> deferredGroups, String error) {
+            this(state, trigger, startedAt, finishedAt, crawl, validate, register, validatedGroups, deferredGroups,
+                    error, null);
+        }
 
         static Status idle() {
             return new Status(State.IDLE, null, null, null, null, null, null, List.of(), List.of(), null);
         }
     }
+
+    /** The Greenhouse / Lever / Ashby (Phase 1b) part of a run; {@code crawlError} if their index read failed. */
+    public record AtsStats(CommonCrawlDiscovery.CrawlStats crawl, String crawlError,
+                           CommonCrawlDiscovery.ValidateStats validate, CommonCrawlDiscovery.RegisterStats register) {}
 
     /** Why a start was refused. */
     public static class Refused extends RuntimeException {
@@ -69,6 +82,9 @@ public class BackgroundDiscovery {
     }
 
     private final EnterpriseDiscovery discovery;
+    /** Phase 1b (Greenhouse, Lever, Ashby); null in tests that cover only enterprise boards. */
+    private final CommonCrawlDiscovery atsDiscovery;
+    private final BoardValidator atsValidator;
     private final DiscoveryRepository repo;
     private final FullSyncGate gate;
     private final BaselineAdmission admission;
@@ -93,12 +109,23 @@ public class BackgroundDiscovery {
 
     public BackgroundDiscovery(EnterpriseDiscovery discovery, DiscoveryRepository repo, FullSyncGate gate,
                                BaselineAdmission admission, HostRateLimiter rateLimiter,
+                               com.cya.config.DiscoveryProperties props, boolean polling, boolean enabled, double share,
+                               DayOfWeek weeklyDay) {
+        this(discovery, null, null, repo, gate, admission, rateLimiter, props, polling, enabled, share, weeklyDay);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public BackgroundDiscovery(EnterpriseDiscovery discovery, CommonCrawlDiscovery atsDiscovery,
+                               BoardValidator atsValidator, DiscoveryRepository repo, FullSyncGate gate,
+                               BaselineAdmission admission, HostRateLimiter rateLimiter,
                                com.cya.config.DiscoveryProperties props,
                                @Value("${cya.polling.enabled:false}") boolean polling,
                                @Value("${cya.discovery.background.enabled:true}") boolean enabled,
                                @Value("${cya.discovery.background.share:0.1}") double share,
                                @Value("${cya.discovery.background.weekly-day:SUNDAY}") DayOfWeek weeklyDay) {
         this.discovery = discovery;
+        this.atsDiscovery = atsDiscovery;
+        this.atsValidator = atsValidator;
         this.repo = repo;
         this.gate = gate;
         this.admission = admission;
@@ -115,6 +142,8 @@ public class BackgroundDiscovery {
             keys.add(q.key());
             for (String f : q.fallback()) keys.add(q.narrowed(f).key());
         }
+        // Phase 1b's domains (Greenhouse, Lever, Ashby) are read by this run too
+        for (var d : props.domains()) keys.add(d.domain());
         this.queryKeys = List.copyOf(keys);
     }
 
@@ -199,15 +228,37 @@ public class BackgroundDiscovery {
     Status runOnce(Status s) throws InterruptedException {
         log.info("background discovery started trigger={}", s.trigger());
         var crawl = discovery.crawl(crawls, null, null);
-        s = with(s, crawl, null, null, List.of(), List.of());
+        s = with(s, crawl, null, null, List.of(), List.of(), null);
         status.set(s);
         log.info("background discovery crawl: pages read={} failed={} new boards={}{}", crawl.pagesRead(),
                 crawl.pagesFailed(), crawl.newBoards(), crawl.indexUnavailable() ? " (index unavailable: " + crawl.error() + ")" : "");
+
+        // Phase 1b's index pages (Greenhouse, Lever, Ashby): `./cya discover` can't run beside `run`
+        CommonCrawlDiscovery.CrawlStats atsCrawl = null;
+        String atsCrawlError = null;
+        if (atsDiscovery != null) {
+            try {
+                atsCrawl = atsDiscovery.crawl(crawls, null, true);
+                log.info("background discovery Greenhouse/Lever/Ashby crawl: pages read={} failed={} new boards={}",
+                        atsCrawl.pagesRead(), atsCrawl.pagesFailed(), atsCrawl.newTokens());
+            } catch (java.io.IOException e) {
+                atsCrawlError = e.getMessage();
+                log.warn("background discovery Greenhouse/Lever/Ashby crawl: index unavailable ({})", atsCrawlError);
+            }
+        }
+        AtsStats ats = atsDiscovery == null ? null : new AtsStats(atsCrawl, atsCrawlError, null, null);
+        s = with(s, crawl, null, null, List.of(), List.of(), ats);
+        status.set(s);
 
         // reserve the validation share in every group with boards to validate, where it fits
         Map<String, Boolean> groups = new LinkedHashMap<>();
         for (EnterpriseBoard b : repo.enterpriseBoardsToValidate(Integer.MAX_VALUE, maxTokenAttempts, EnterpriseDiscovery.TYPES)) {
             groups.computeIfAbsent(group(b), g -> gate.tryReserve(g, share));
+        }
+        if (atsDiscovery != null) {
+            for (var b : repo.boardsToValidate(Integer.MAX_VALUE, maxTokenAttempts)) {
+                groups.computeIfAbsent(group(b), g -> gate.tryReserve(g, share));
+            }
         }
         List<String> reserved = new ArrayList<>(), deferred = new ArrayList<>();
         groups.forEach((g, ok) -> (ok ? reserved : deferred).add(g));
@@ -216,21 +267,32 @@ public class BackgroundDiscovery {
         if (!deferred.isEmpty()) {
             log.info("background discovery: no room for validation in {} (their boards stay PENDING)", deferred);
         }
-        s = with(s, crawl, null, null, reserved, deferred);
+        s = with(s, crawl, null, null, reserved, deferred, ats);
         status.set(s);
         EnterpriseDiscovery.ValidateStats validated;
+        CommonCrawlDiscovery.ValidateStats atsValidated = null;
         try {
             var allowed = new TreeSet<>(reserved);
-            validated = discovery.validate(null, null, new HostPacer(rateLimiter, share),
-                    b -> allowed.contains(group(b)));
+            // one pacer for both kinds of board: together they stay within the reserved share of each host
+            var pacer = new HostPacer(rateLimiter, share);
+            validated = discovery.validate(null, null, pacer, b -> allowed.contains(group(b)));
+            if (atsDiscovery != null) {
+                atsValidated = atsDiscovery.validate(null, pacer, b -> allowed.contains(group(b)));
+            }
         } finally {
             for (String g : reserved) gate.release(g, share);
         }
         var registered = discovery.register();
+        CommonCrawlDiscovery.RegisterStats atsRegistered = atsDiscovery == null ? null : atsDiscovery.register(true);
+        if (ats != null) ats = new AtsStats(atsCrawl, atsCrawlError, atsValidated, atsRegistered);
         log.info("background discovery done: validated={} {} queued={} linked={}", validated.validated(),
                 validated.byStatus(), registered.queued(), registered.linked());
+        if (ats != null) {
+            log.info("background discovery done (Greenhouse/Lever/Ashby): validated={} {} queued={} linked={}",
+                    atsValidated.validated(), atsValidated.byStatus(), atsRegistered.created(), atsRegistered.linked());
+        }
         Status done = new Status(State.DONE, s.trigger(), s.startedAt(), Instant.now(), crawl, validated, registered,
-                reserved, deferred, null);
+                reserved, deferred, null, ats);
         status.set(done);
         return done;
     }
@@ -239,15 +301,21 @@ public class BackgroundDiscovery {
         return gate.group(admission.host(b.type(), b.configJson()));
     }
 
+    private String group(DiscoveryRepository.Board b) {
+        return gate.group(atsValidator.host(b.ats()));
+    }
+
     private static Status with(Status s, EnterpriseDiscovery.CrawlStats crawl, EnterpriseDiscovery.ValidateStats v,
-                               EnterpriseDiscovery.RegisterStats r, List<String> reserved, List<String> deferred) {
-        return new Status(s.state(), s.trigger(), s.startedAt(), s.finishedAt(), crawl, v, r, reserved, deferred, s.error());
+                               EnterpriseDiscovery.RegisterStats r, List<String> reserved, List<String> deferred,
+                               AtsStats ats) {
+        return new Status(s.state(), s.trigger(), s.startedAt(), s.finishedAt(), crawl, v, r, reserved, deferred,
+                s.error(), ats);
     }
 
     private static Status fail(Status s, Throwable e) {
         log.warn("background discovery failed: {}", e.toString());
         return new Status(State.FAILED, s.trigger(), s.startedAt(), Instant.now(), s.crawl(), s.validate(), s.register(),
-                s.validatedGroups(), s.deferredGroups(), e.toString());
+                s.validatedGroups(), s.deferredGroups(), e.toString(), s.ats());
     }
 
     @PreDestroy

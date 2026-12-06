@@ -36,6 +36,11 @@ public class BoardValidator {
     private final Normalizer normalizer;
     private final ObjectMapper json;
 
+    /** The API host a board of this ATS calls (its rate-limit group). */
+    public String host(SourceType ats) {
+        return adapters.find(ats).map(a -> a.apiHost()).orElse(null);
+    }
+
     public BoardValidator(AdapterRegistry adapters, HttpFetcher http, HostRateLimiter rateLimiter,
                           Normalizer normalizer, ObjectMapper json) {
         this.adapters = adapters;
@@ -46,8 +51,13 @@ public class BoardValidator {
     }
 
     public Result validate(SourceType ats, String token) {
+        return validate(ats, token, null);
+    }
+
+    /** @param pacer shared by concurrent validations to keep them within a share of each host; null = none */
+    public Result validate(SourceType ats, String token, com.cya.polling.HostPacer pacer) {
         var adapter = adapters.find(ats).orElseThrow(() -> new IllegalArgumentException("no adapter for " + ats));
-        HttpFetcher limited = new com.cya.polling.RateLimitedHttp(http, rateLimiter);
+        HttpFetcher limited = new com.cya.polling.RateLimitedHttp(http, rateLimiter, pacer);
         FetchResult result;
         try {
             var source = new CompanySource(0, 0, token, BoardConfigs.sourceKey(ats, token), ats,

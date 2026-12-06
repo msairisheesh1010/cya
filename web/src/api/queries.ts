@@ -1,5 +1,15 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
-import { facetSearch, getJob, searchJobs, setJobStatus } from './client'
+import {
+  createSavedSearch,
+  deleteSavedSearch,
+  facetSearch,
+  getJob,
+  listSavedSearches,
+  searchJobs,
+  setJobStatus,
+  updateSavedSearch,
+} from './client'
+import type { SavedSearch, SavedSearchInput } from '@/lib/savedSearch'
 import type { JobDetail, SearchResult, UserStatus } from './types'
 
 export const PAGE_SIZE = 30
@@ -71,4 +81,31 @@ export function useSetStatus() {
       qc.invalidateQueries({ queryKey: ['jobs'], refetchType: 'none' })
     },
   })
+}
+
+// ------------------------------------------------------------------ saved searches
+
+export function useSavedSearches() {
+  return useQuery({ queryKey: ['saved-searches'], queryFn: listSavedSearches, staleTime: 60_000 })
+}
+
+export function useSavedSearchMutations() {
+  const qc = useQueryClient()
+  const done = () => qc.invalidateQueries({ queryKey: ['saved-searches'] })
+  return {
+    create: useMutation({ mutationFn: createSavedSearch, onSuccess: done }),
+    update: useMutation({
+      mutationFn: ({ id, ...s }: SavedSearchInput & { id: number }) => updateSavedSearch(id, s),
+      // the alert toggle flips at once; a failure puts it back
+      onMutate: async (s) => {
+        await qc.cancelQueries({ queryKey: ['saved-searches'] })
+        const before = qc.getQueryData<SavedSearch[]>(['saved-searches'])
+        qc.setQueryData<SavedSearch[]>(['saved-searches'], (all) => all?.map((x) => (x.id === s.id ? { ...x, ...s } : x)))
+        return { before }
+      },
+      onError: (_e, _s, ctx) => qc.setQueryData(['saved-searches'], ctx?.before),
+      onSettled: done,
+    }),
+    remove: useMutation({ mutationFn: deleteSavedSearch, onSuccess: done }),
+  }
 }

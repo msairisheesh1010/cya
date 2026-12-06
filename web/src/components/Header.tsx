@@ -1,4 +1,4 @@
-import { forwardRef } from 'react'
+import { forwardRef, type ReactNode } from 'react'
 import { Keyboard, Monitor, Moon, Search, Settings2, Sun, X } from 'lucide-react'
 import type { StreamState } from '@/hooks/useLiveJobs'
 import type { ThemePref } from '@/hooks/useTheme'
@@ -13,12 +13,14 @@ type Props = {
   onTheme: (t: ThemePref) => void
   onShortcuts: () => void
   onHome: () => void
+  /** The alerts bell (saved searches and notifications). */
+  alerts?: ReactNode
 }
 
 const NEXT: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' }
 
 export const Header = forwardRef<HTMLInputElement, Props>(function Header(
-  { query, onQuery, stream, theme, onTheme, onShortcuts, onHome },
+  { query, onQuery, stream, theme, onTheme, onShortcuts, onHome, alerts },
   ref,
 ) {
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
@@ -80,6 +82,7 @@ export const Header = forwardRef<HTMLInputElement, Props>(function Header(
           </span>
           {stream === 'live' ? 'Live' : 'Connecting'}
         </span>
+        {alerts}
         <a
           href="/admin"
           aria-label="Sources: add a company"

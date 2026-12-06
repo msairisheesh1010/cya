@@ -3,6 +3,7 @@ import type { Filters, Sort, Tab } from '@/lib/filters'
 import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Segmented, Switch } from '@/components/ui/primitives'
+import { SaveSearchButton } from '@/components/alerts/SaveSearchButton'
 
 const TABS: { value: Tab; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -18,6 +19,7 @@ export function FeedToolbar({
   activeFilters,
   onChange,
   onOpenFilters,
+  onSaved,
 }: {
   filters: Filters
   total: number | undefined
@@ -25,6 +27,7 @@ export function FeedToolbar({
   activeFilters: number
   onChange: (update: (f: Filters) => Filters) => void
   onOpenFilters: () => void
+  onSaved: (name: string) => void
 }) {
   return (
     <div className="border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
@@ -68,6 +71,7 @@ export function FeedToolbar({
         <p className={cn('text-[13px] text-muted-foreground tabular-nums transition-opacity', loading && 'opacity-60')} aria-live="polite">
           {total == null ? ' ' : <><span className="font-semibold text-foreground">{formatCount(total)}</span> {total === 1 ? 'job' : 'jobs'}</>}
         </p>
+        {filters.tab === 'all' && <SaveSearchButton filters={filters} onSaved={onSaved} />}
         <div className="ml-auto flex items-center gap-3">
           <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground select-none" title="Only jobs detected after we started watching their board">
             <Switch label="Fresh only" checked={filters.fresh} onCheckedChange={(v) => onChange((f) => ({ ...f, fresh: v }))} />

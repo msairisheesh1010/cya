@@ -20,8 +20,9 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Saved searches: a name, the text query and the filters (the same keys as GET /api/jobs parameters),
- * with an alert toggle used by the alert matcher (Phase 3).
+ * Saved searches of the current user: a name, the text query and the filters (the same keys as GET /api/jobs
+ * parameters), with an alert toggle used by {@link com.cya.alerts.AlertMatcher}. Filters are checked like a search
+ * request, so a saved search always parses when alerts match it.
  */
 @RestController
 @RequestMapping("/api/saved-searches")
@@ -34,20 +35,24 @@ public class SavedSearchController {
 
     private final JdbcClient jdbc;
     private final ObjectMapper json;
+    private final com.cya.alerts.CurrentUser user;
 
-    public SavedSearchController(JdbcClient jdbc, ObjectMapper json) {
+    public SavedSearchController(JdbcClient jdbc, ObjectMapper json, com.cya.alerts.CurrentUser user) {
         this.jdbc = jdbc;
         this.json = json;
+        this.user = user;
     }
 
     @GetMapping
     public List<SavedSearch> list() {
-        return jdbc.sql("SELECT * FROM saved_searches ORDER BY created_at, id").query(this::map).list();
+        return jdbc.sql("SELECT * FROM saved_searches WHERE user_id = ? ORDER BY created_at, id").param(user.id())
+                .query(this::map).list();
     }
 
     @GetMapping("/{id}")
     public SavedSearch get(@PathVariable long id) {
-        return jdbc.sql("SELECT * FROM saved_searches WHERE id = ?").param(id).query(this::map).optional()
+        return jdbc.sql("SELECT * FROM saved_searches WHERE id = ? AND user_id = ?").params(id, user.id())
+                .query(this::map).optional()
                 .orElseThrow(() -> notFound(id));
     }
 
@@ -56,10 +61,11 @@ public class SavedSearchController {
     public SavedSearch create(@RequestBody SavedSearchRequest r) {
         validate(r);
         return jdbc.sql("""
-                        INSERT INTO saved_searches (name, query, filters, alerts_enabled)
-                        VALUES (?, ?, ?::jsonb, ?) RETURNING *
+                        INSERT INTO saved_searches (user_id, name, query, filters, alerts_enabled)
+                        VALUES (?, ?, ?, ?::jsonb, ?) RETURNING *
                         """)
-                .params(r.name().trim(), blankToNull(r.query()), filters(r), r.alertsEnabled() != null && r.alertsEnabled())
+                .params(user.id(), r.name().trim(), blankToNull(r.query()), filters(r),
+                        r.alertsEnabled() != null && r.alertsEnabled())
                 .query(this::map).single();
     }
 
@@ -68,17 +74,19 @@ public class SavedSearchController {
         validate(r);
         return jdbc.sql("""
                         UPDATE saved_searches SET name = ?, query = ?, filters = ?::jsonb, alerts_enabled = ?
-                        WHERE id = ? RETURNING *
+                        WHERE id = ? AND user_id = ? RETURNING *
                         """)
                 .params(r.name().trim(), blankToNull(r.query()), filters(r),
-                        r.alertsEnabled() != null && r.alertsEnabled(), id)
+                        r.alertsEnabled() != null && r.alertsEnabled(), id, user.id())
                 .query(this::map).optional().orElseThrow(() -> notFound(id));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable long id) {
-        if (jdbc.sql("DELETE FROM saved_searches WHERE id = ?").param(id).update() == 0) throw notFound(id);
+        if (jdbc.sql("DELETE FROM saved_searches WHERE id = ? AND user_id = ?").params(id, user.id()).update() == 0) {
+            throw notFound(id);
+        }
     }
 
     private static void validate(SavedSearchRequest r) {
@@ -87,6 +95,7 @@ public class SavedSearchController {
         if (r.filters() != null && !r.filters().isNull() && !r.filters().isObject()) {
             throw ApiException.badRequest("filters must be a JSON object");
         }
+        JobQueryParser.forAlerts(r.query(), r.filters()); // unknown filter values are a 400, as in a search
     }
 
     private String filters(SavedSearchRequest r) {

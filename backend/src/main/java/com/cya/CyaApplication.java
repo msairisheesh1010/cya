@@ -66,12 +66,30 @@ public class CyaApplication {
             case "classify" -> cli(app, springArgs, args, List.of(
                             "--logging.level.com.cya.pipeline.ClassifyCommand=INFO"),
                     ctx -> ctx.getBean(ClassifyCommand.class).run(args));
+            case "vapid-keys" -> {
+                // No Spring context: just a key pair to paste into .env.
+                try {
+                    String[] keys = com.cya.alerts.Vapid.generateKeys();
+                    System.out.println("# Browser push (VAPID) keys: add these lines to .env, then restart ./cya run.");
+                    System.out.println("# Keep the private key secret. Changing the keys means every browser must enable");
+                    System.out.println("# notifications again.");
+                    System.out.println("VAPID_PUBLIC_KEY=" + keys[0]);
+                    System.out.println("VAPID_PRIVATE_KEY=" + keys[1]);
+                    // .env is read as .properties: a '#' only starts a comment at the start of a line
+                    System.out.println("# VAPID_SUBJECT: a contact for push service operators (mailto: or https:)");
+                    System.out.println("VAPID_SUBJECT=mailto:you@example.com");
+                } catch (java.security.GeneralSecurityException e) {
+                    e.printStackTrace();
+                    System.exit(1);
+                }
+            }
             case "reindex" -> cli(app, springArgs, args, List.of(
                             "--logging.level.com.cya.search=INFO"),
                     ctx -> ctx.getBean(ReindexCommand.class).run(args));
             default -> {
                 System.err.println("Unknown command '" + command
-                        + "'. Use: run | poll-once [--dry-run] | discover | discover-enterprise | resolve | classify | reindex");
+                        + "'. Use: run | poll-once [--dry-run] | discover | discover-enterprise | resolve | classify | reindex"
+                        + " | vapid-keys");
                 System.exit(2);
             }
         }

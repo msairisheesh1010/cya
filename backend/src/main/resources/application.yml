@@ -40,8 +40,21 @@ cya:
     sync-enabled: true
     flush-interval: 30s          # safety-net flush of rows changed outside polls
     purge-cron: "0 30 4 * * *"   # remove jobs closed more than 30 days ago from the index
+  alerts:
+    # Saved-search alerts over browser push (Phase 4). A notification click opens <app-url>/?job=<id>: point it at the
+    # deployed web app later.
+    app-url: ${CYA_ALERTS_APP_URL:http://localhost:5173}
+    group-threshold: 5     # matches sent one by one per user per minute; more come as one grouped notification
+    group-window: 1m
+    batch-delay: 2s        # new jobs are collected this long, then matched in one Meilisearch multi-search
+    ttl: 24h               # how long a push service keeps a message for a browser that is offline
+    # push-hosts: [...]    # push services we POST to (default: Google FCM, Mozilla, Apple, Microsoft)
+    vapid:                 # from .env; ./cya vapid-keys makes a pair. Without them push is off.
+      public-key: ${VAPID_PUBLIC_KEY:}
+      private-key: ${VAPID_PRIVATE_KEY:}
+      subject: ${VAPID_SUBJECT:}
   dev:
-    # Dev-only endpoints (POST /api/dev/emit-test-job). Keep off in production.
+    # Dev-only endpoints (POST /api/dev/emit-test-job, /api/dev/replay-job/{id}). Keep off in production.
     enabled: ${CYA_DEV_ENABLED:false}
   seed:
     enabled: true

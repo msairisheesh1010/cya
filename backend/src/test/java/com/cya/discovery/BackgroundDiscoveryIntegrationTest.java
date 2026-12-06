@@ -127,6 +127,63 @@ class BackgroundDiscoveryIntegrationTest {
     }
 
     @Test
+    void greenhouseBoardsAreValidatedWithinTheirShareAndQueued() throws Exception {
+        var repo = new DiscoveryRepository(jdbc, template);
+        var http = new RoutedHttp()
+                .on("boards-api.greenhouse.io/v1/boards/bgghacme/jobs", 200, "{\"jobs\":[{\"id\":11,"
+                        + "\"title\":\"Backend Engineer\",\"absolute_url\":\"https://boards.greenhouse.io/bgghacme/jobs/11\","
+                        + "\"location\":{\"name\":\"Austin, TX\"},\"updated_at\":\"2026-12-01T10:00:00-05:00\"}]}")
+                .on("boards-api.greenhouse.io/v1/boards/bgghfull/jobs", 200, "{\"jobs\":[{\"id\":12,"
+                        + "\"title\":\"Engineer\",\"absolute_url\":\"https://x/12\",\"location\":{\"name\":\"Remote - US\"}}]}");
+        var adapters = new AdapterRegistry(List.of(new WorkdayAdapter(JSON),
+                new com.cya.adapters.greenhouse.GreenhouseAdapter(JSON)));
+        var validator = new BoardValidator(adapters, http, limiter, new Normalizer(new LocationParser()), JSON);
+        var cdxDown = new CommonCrawlClient(http, limiter, props, JSON, d -> { }) {
+            @Override
+            public List<Crawl> latestCrawls(int n) throws IOException {
+                throw new IOException("HTTP 504 (test)");
+            }
+        };
+        var robots = new Robots();
+        BrowserCapture noBrowser = url -> {
+            throw new IllegalStateException("no browser in tests");
+        };
+        var enterprise = new EnterpriseDiscovery(cdxDown, repo,
+                new SourceProbe(adapters, http, limiter, new Normalizer(new LocationParser()), JSON, robots),
+                new PlatformFingerprinter(http, limiter, robots, noBrowser, false), http, limiter, robots, JSON, props,
+                null, null, null);
+        var ats = new CommonCrawlDiscovery(cdxDown, repo, validator, null, null, props, polling);
+        var admission = new BaselineAdmission(jdbc, gate, adapters, JSON, props, false);
+
+        repo.addTokens(SourceType.GREENHOUSE, new java.util.LinkedHashSet<>(List.of("bgghacme")), "CC-TEST");
+        var bg = new BackgroundDiscovery(enterprise, ats, validator, repo, gate, admission, limiter, props, true, true,
+                0.1, java.time.DayOfWeek.SUNDAY);
+        var done = bg.runOnce(new BackgroundDiscovery.Status(BackgroundDiscovery.State.RUNNING, "test", Instant.now(),
+                null, null, null, null, List.of(), List.of(), null));
+
+        assertThat(done.state()).isEqualTo(BackgroundDiscovery.State.DONE);
+        assertThat(done.ats().crawlError()).contains("504"); // the index being down doesn't stop validation
+        assertThat(done.validatedGroups()).contains("boards-api.greenhouse.io");
+        assertThat(done.ats().validate().byStatus()).containsEntry(BoardValidator.Status.VALID, 1);
+        assertThat(done.ats().register().created()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT status || '/' || us_jobs_estimate FROM company_sources WHERE source_key = 'greenhouse:bgghacme'")
+                .query(String.class).single()).isEqualTo("QUEUED/1"); // admission paces its first sync
+        assertThat(http.requests).anyMatch(r -> r.uri().toString().contains("bgghacme"));
+        assertThat(gate.reservedShare("boards-api.greenhouse.io")).isZero();
+
+        // Greenhouse already at 75%: no room for the 10% validation share, the board waits for the next run
+        repo.addTokens(SourceType.GREENHOUSE, new java.util.LinkedHashSet<>(List.of("bgghfull")), "CC-TEST");
+        assertThat(gate.tryReserve("boards-api.greenhouse.io", 0.75)).isTrue();
+        var second = bg.runOnce(new BackgroundDiscovery.Status(BackgroundDiscovery.State.RUNNING, "test", Instant.now(),
+                null, null, null, null, List.of(), List.of(), null));
+        assertThat(second.deferredGroups()).contains("boards-api.greenhouse.io");
+        assertThat(jdbc.sql("SELECT status FROM discovered_boards WHERE token = 'bgghfull'").query(String.class).single())
+                .isEqualTo("PENDING");
+        assertThat(http.requests).noneMatch(r -> r.uri().toString().contains("bgghfull"));
+        gate.release("boards-api.greenhouse.io", 0.75);
+    }
+
+    @Test
     void dailyWhilePagesAreLeftThenWeekly() {
         var repo = new DiscoveryRepository(jdbc, template);
         var workday = new DiscoveryProperties.IndexQuery("myworkdayjobs.com", "domain", null, SourceType.WORKDAY,
@@ -138,7 +195,7 @@ class BackgroundDiscoveryIntegrationTest {
 
         template.update("DELETE FROM discovery_pages");
         repo.addPages("CC-2026-40", "*.myworkdayjobs.com", 2);
-        repo.addPages("CC-2026-40", "job-boards.greenhouse.io", 1); // Phase 1b's query: never read by this run
+        repo.addPages("CC-2026-40", "jobs.example-ats.io", 1); // a domain neither query list has: doesn't count
         assertThat(bg.runToday(monday)).isTrue();
         assertThat(bg.scheduleMode()).isEqualTo("daily");
 
@@ -147,7 +204,7 @@ class BackgroundDiscoveryIntegrationTest {
         template.update("UPDATE discovery_pages SET status='FAILED', attempts=2 WHERE domain='*.myworkdayjobs.com' AND page=1");
         assertThat(bg.runToday(monday)).isTrue();
 
-        // out of attempts (3): nothing left of this schedule's queries, the Greenhouse page doesn't count -> weekly
+        // out of attempts (3): nothing left of this schedule's queries -> weekly
         template.update("UPDATE discovery_pages SET attempts=3 WHERE domain='*.myworkdayjobs.com' AND page=1");
         assertThat(bg.runToday(monday)).isFalse();
         assertThat(bg.runToday(java.time.DayOfWeek.SUNDAY)).isTrue();
@@ -161,6 +218,19 @@ class BackgroundDiscoveryIntegrationTest {
         repo.addPages("CC-2026-44", "*.myworkdayjobs.com", 1);
         assertThat(bg.runToday(monday)).isTrue();
         assertThat(bg.scheduleMode()).isEqualTo("daily");
+
+        // Phase 1b's Greenhouse pages count too: run reads them now
+        template.update("UPDATE discovery_pages SET status='DONE' WHERE crawl='CC-2026-44' AND domain='*.myworkdayjobs.com'");
+        assertThat(bg.runToday(monday)).isFalse();
+        var withAts = new DiscoveryProperties(null, 1, null, 3, 3, 2,
+                List.of(new DiscoveryProperties.AtsDomain("job-boards.greenhouse.io", SourceType.GREENHOUSE)),
+                List.of(workday), null);
+        var bgAts = new BackgroundDiscovery(null, repo, gate, null, limiter, withAts, true, true, 0.1,
+                java.time.DayOfWeek.SUNDAY);
+        repo.addPages("CC-2026-44", "job-boards.greenhouse.io", 1);
+        assertThat(bgAts.runToday(monday)).isTrue();
+        assertThat(bg.runToday(monday)).isFalse(); // without the domain configured it doesn't count
+        template.update("UPDATE discovery_pages SET status='DONE' WHERE domain='job-boards.greenhouse.io'");
 
         // only the latest `crawls` (1 here) count: once 2026-44 is read, 2026-40's leftovers are outside the window
         template.update("UPDATE discovery_pages SET status='PENDING', attempts=0 WHERE crawl='CC-2026-40' AND page=1");

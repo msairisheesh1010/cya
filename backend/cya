@@ -5,6 +5,7 @@
 #   ./cya poll-once            poll every source once, print a summary, exit
 #   ./cya poll-once --dry-run  same, but write nothing (unconditional requests)
 #   ./cya poll-once --company=stripe --type=GREENHOUSE
+#   ./cya vapid-keys           print a browser push (VAPID) key pair for .env
 # Rebuilds the jar first (incremental, skips tests).
 set -euo pipefail
 cd "$(dirname "$0")"

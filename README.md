@@ -31,8 +31,8 @@ As of December 5, 2026 (end of Phase 5b):
 - **Load:** every host and platform stays under 80% of its rate limit. The busiest is Greenhouse at about 62%;
   Workday as a whole is at 35% measured and 50% projected.
 - **Not covered:** SuccessFactors. The 34 classic career sites found aren't supported, and no RMK sites were found.
-- **Still being crawled:** 249 Common Crawl index pages are unread because the index often returns 504s. The crawl
-  runs daily until they're all read.
+- **Still being crawled:** 295 Common Crawl index pages are unread (249 for enterprise platforms, 46 for Greenhouse,
+  Lever and Ashby) because the index often returns 504s. The crawl runs daily until they're all read.
 
 ## Prerequisites
 - JDK 21 (`java -version`)
@@ -207,7 +207,10 @@ Instead `run` crawls, validates and registers by itself, on a schedule and on de
 failed with attempts left; the index often returns 504 and a run stops after a few pages). Once none are left, it
 runs only on `cya.discovery.background.weekly-day` (Sunday) to pick up new crawls, and goes back to daily if those
 add pages. Each switch is logged ("background discovery schedule: switching to weekly ..."), and so is the mode at
-startup. Phase 1b pages (Greenhouse, Lever, Ashby) don't count toward the schedule: only `./cya discover` reads them.
+startup. The same run also reads the Phase 1b pages (Greenhouse, Lever and Ashby boards, for the domains in
+`cya.discovery.domains`) that are unread or failed with attempts left, and they count toward the schedule. A crawl
+stops after 3 index failures in a row and tries again next run. New boards are validated within the same 10% share
+as enterprise sites (see below) and registered as `QUEUED`, so admission paces their first syncs.
 On demand:
 ```bash
 curl -s -XPOST localhost:8081/api/admin/discovery/crawl   # 202 started; 409 if one runs or the process doesn't poll
@@ -337,7 +340,12 @@ The report lists 30 random titles per category and 30 random non-IT titles, for 
 | `GET /api/admin/discovery` | The current or last in-process discovery run: state, crawl / validate / register counts, groups validated and deferred |
 | `POST /api/admin/discovery/crawl` | Starts crawl + validate + register inside `./cya run` (202); 409 if one is running or the process doesn't poll |
 | `GET /api/admin/stats` | Jobs, sources by tier and status, new IT jobs (1h/24h/7d), polls in the last hour, index state, projected per-host load |
+| `GET /api/push/vapid-public-key` | Push config: `enabled`, `publicKey` (for `pushManager.subscribe`), `reason` when disabled, `subscriptions` |
+| `POST /api/push/subscribe` | Body: the browser's `PushSubscription.toJSON()` (`endpoint`, `keys.p256dh`, `keys.auth`). Only https endpoints of known push services (Google, Mozilla, Apple, Microsoft) |
+| `POST /api/push/unsubscribe` | Body `{"endpoint": ...}` |
+| `POST /api/push/test` | Sends "Cya notifications are on" to every subscribed browser: `{sent, failed, removed}`; 409 with no subscriptions, 503 without VAPID keys |
 | `POST /api/dev/emit-test-job` | Only with `CYA_DEV_ENABLED=true`: sends a fake `new-job` event, to test the live feed |
+| `POST /api/dev/replay-job/{id}` | Only with `CYA_DEV_ENABLED=true`: publishes a real job's `new-job` event again, so alerts run for it (a job alerts a search only once) |
 | `GET /api/health` | 503 if Postgres or Meilisearch is down |
 
 **`GET /api/jobs` parameters**
@@ -367,6 +375,50 @@ next to a value is what you would get by adding that value to your current selec
 ```bash
 curl "localhost:8081/api/jobs?q=backend&level=SENIOR&workMode=REMOTE&salaryMin=180000"
 curl -N localhost:8081/api/stream
+```
+
+## Alerts (browser push)
+A saved search with alerts on notifies every subscribed browser when polling finds a new job that matches it.
+
+**Set up once**
+```bash
+./cya vapid-keys        # prints VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT: add the lines to .env
+./cya run               # restart so it reads them
+```
+Then, in the web app, open the bell in the header and choose **Enable notifications** (the browser asks for
+permission) and **Send test notification**. Each browser subscribes on its own. Push works on `localhost` and over
+https.
+- **Brave:** turn on "Use Google services for push messaging" in `brave://settings/privacy`, or subscribing fails.
+- **macOS:** the browser itself must be allowed to notify (System Settings → Notifications).
+- Changing the VAPID keys invalidates every subscription: enable notifications again in each browser.
+
+**Saving a search.** **Save search** (above the job list) stores the search text and filters under a name, with
+alerts on by default. The bell lists saved searches: click one to open it, toggle its alerts, or delete it.
+
+**What alerts on.** Only jobs a poll finds new: open, IT, and not part of a board's first (baseline) sync. Matching
+runs in Meilisearch with the same filters as `GET /api/jobs` (search text, facets, salary, location confidence),
+restricted to the new jobs (`id` is a filterable attribute). A saved search's `since`, `fresh`, `sort`, paging and
+status describe the view only, so alerts ignore them. Each (saved search, job) pair alerts once, recorded in
+`alert_deliveries`; a job that matches two of a user's searches sends one notification.
+
+**Notifications.** Title: the job title. Body: company · location · level · salary. A click opens the job in Cya
+(`cya.alerts.app-url` + `/?job=<id>`), reusing an open Cya tab. The first 5 matches in a minute go out at once;
+if more arrive in that minute they're held and sent as one grouped notification when it ends ("3 more new jobs:
+Backend"), which opens the search. Subscriptions the push service reports gone (404/410) are deleted. Other errors
+are counted on the subscription and it's kept.
+
+**Settings** (`cya.alerts` in `application.yml`): `app-url`, `group-threshold` (5), `group-window` (1m),
+`batch-delay` (2s, how long new-job events are gathered before matching), `ttl` (24h, how long a push service keeps
+a message for an offline browser), `push-hosts` (allowed push service hosts).
+
+**Channels.** Push is one `AlertChannel`. Another channel (e.g. email) is a new `@Component` implementing it, and
+the dispatcher sends through every enabled channel. Saved searches and subscriptions carry a `user_id` (one user,
+id 1, for now).
+
+**Try it**
+```bash
+CYA_DEV_ENABLED=true ./cya run
+curl -s -XPOST localhost:8081/api/dev/replay-job/<job id>   # alerts every saved search it matches, once
 ```
 
 ## Check it works
@@ -402,6 +454,7 @@ leaves it behind. To see the holder: `SELECT application_name FROM pg_stat_activ
 | Stop infrastructure | `docker compose down` (data kept in volumes) |
 | Wipe all data | `docker compose down -v` |
 | Postgres shell | `docker compose exec postgres psql -U cya -d cya` |
+| Browser push keys | `cd backend && ./cya vapid-keys` (prints lines for `.env`) |
 
 ## Configuration (.env)
 | Variable | Purpose |
@@ -412,7 +465,9 @@ leaves it behind. To see the holder: `SELECT application_name FROM pg_stat_activ
 | `CYA_CONTACT_EMAIL` | Contact address sent in the crawler User-Agent |
 | `CYA_POLLING_ENABLED` | Continuous polling for a plain `./cya` start (default `false`) |
 | `CYA_CLASSIFIER_RULES_PATH`, `CYA_CLASSIFIER_TAGS_PATH` | Optional edited copies of the classifier rule files |
-| `CYA_DEV_ENABLED` | Dev endpoints (`POST /api/dev/emit-test-job`); default `false` |
+| `CYA_DEV_ENABLED` | Dev endpoints (`POST /api/dev/emit-test-job`, `POST /api/dev/replay-job/{id}`); default `false` |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Browser push keys from `./cya vapid-keys`; the subject is a `mailto:` or `https:` contact for push services |
+| `CYA_ALERTS_APP_URL` | Where notification clicks go (`cya.alerts.app-url`, default `http://localhost:5173`); set it to the deployed URL |
 
 Polling knobs (tiers, jitter, backoff, per-host rate limits, concurrency) are under `cya.polling` in
 `backend/src/main/resources/application.yml`; override any of them with env vars, e.g.

@@ -13,6 +13,8 @@ import { useUrlState } from '@/hooks/useUrlState'
 import { activeFilterCount, clearFilters, DEFAULT_FILTERS, toApiParams, type Tab } from '@/lib/filters'
 import { cn } from '@/lib/utils'
 import { Header } from '@/components/Header'
+import { AlertsMenu } from '@/components/alerts/AlertsMenu'
+import { fromSavedSearch } from '@/lib/savedSearch'
 import { FilterPanel } from '@/components/filters/FilterPanel'
 import { FeedToolbar } from '@/components/feed/FeedToolbar'
 import { JobCard, JobCardSkeleton } from '@/components/feed/JobCard'
@@ -193,6 +195,16 @@ export default function App() {
         theme={pref}
         onTheme={setPref}
         onShortcuts={() => setShortcuts(true)}
+        alerts={
+          <AlertsMenu
+            onApply={(s) => {
+              const f = fromSavedSearch(s)
+              setQuery(f.q)
+              setFilters(() => f)
+            }}
+            onToast={(text) => setToast({ id: Date.now(), text })}
+          />
+        }
         onHome={() => {
           setQuery('')
           setFilters(() => DEFAULT_FILTERS)
@@ -234,6 +246,7 @@ export default function App() {
               activeFilters={activeFilters}
               onChange={setFilters}
               onOpenFilters={() => setFiltersOpen(true)}
+              onSaved={(name) => setToast({ id: Date.now(), text: `Saved “${name}”` })}
             />
             <NewJobsBanner count={live.pending.length} onClick={showNew} />
           </div>

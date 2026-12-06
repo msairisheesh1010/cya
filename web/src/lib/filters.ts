@@ -86,7 +86,10 @@ export function parseFilters(search: string): Filters {
     facets,
     since: since === '1h' || since === '24h' || since === '7d' ? since : '',
     salaryMin: Number.isFinite(salary) && salary > 0 ? salary : null,
-    hideUnspecifiedRemote: p.get('remote') === 'specified',
+    // `locationConfidence` is the API's name for it: links from notifications and saved searches use API keys
+    hideUnspecifiedRemote:
+      p.get('remote') === 'specified' ||
+      (list(p, 'locationConfidence').length > 0 && list(p, 'locationConfidence').every((c) => SPECIFIED_LOCATIONS.includes(c))),
     fresh: p.get('fresh') === 'true',
     sort: p.get('sort') === 'salary' ? 'salary' : 'newest',
     tab: tab === 'saved' || tab === 'applied' || tab === 'hidden' ? tab : 'all',

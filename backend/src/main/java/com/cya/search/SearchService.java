@@ -79,6 +79,35 @@ public class SearchService {
     }
 
     /**
+     * Which of these jobs each query matches, in one multi-search: query i, restricted to {@code id IN ids}, the same
+     * text matching and filters as {@link #search}. Alert matching uses it, so an alert means "this job would be in
+     * your saved search's results".
+     *
+     * @return per query (same order), the matching ids
+     */
+    public List<java.util.Set<Long>> matchingIds(List<JobQuery> queries, java.util.Collection<Long> ids) {
+        if (queries.isEmpty() || ids.isEmpty()) return queries.stream().map(q -> java.util.Set.<Long>of()).toList();
+        String idFilter = "id IN [" + ids.stream().map(String::valueOf).collect(Collectors.joining(", ")) + "]";
+        List<Map<String, Object>> body = new ArrayList<>();
+        for (JobQuery q : queries) {
+            List<String> f = new ArrayList<>(filters(q, null));
+            f.add(idFilter);
+            Map<String, Object> m = base(q, f);
+            m.put("limit", ids.size());
+            m.put("attributesToRetrieve", List.of("id"));
+            body.add(m);
+        }
+        JsonNode res = meili.post("/multi-search", Map.of("queries", body)).path("results");
+        List<java.util.Set<Long>> out = new ArrayList<>();
+        for (int i = 0; i < queries.size(); i++) {
+            var set = new java.util.LinkedHashSet<Long>();
+            for (JsonNode h : res.get(i).path("hits")) set.add(h.path("id").asLong());
+            out.add(set);
+        }
+        return out;
+    }
+
+    /**
      * Values of one facet that contain {@code facetQuery}, with counts under the current search and filters
      * (other than this facet's own, like the disjunctive counts). For facets with thousands of values.
      */

@@ -19,7 +19,12 @@ public class DiscoveryRepository {
 
     public record Board(long id, SourceType ats, String token) {}
 
-    public record ValidBoard(long id, SourceType ats, String token, String companyName) {}
+    public record ValidBoard(long id, SourceType ats, String token, String companyName, Integer usJobs) {
+
+        public ValidBoard(long id, SourceType ats, String token, String companyName) {
+            this(id, ats, token, companyName, null);
+        }
+    }
 
     /** @param registered true when a new company source was created (false: an existing one was linked) */
     public record Registration(long sourceId, boolean registered) {}
@@ -162,11 +167,11 @@ public class DiscoveryRepository {
 
     public List<ValidBoard> validUnregistered() {
         return jdbc.sql("""
-                        SELECT id, ats, token, company_name FROM discovered_boards
+                        SELECT id, ats, token, company_name, us_job_count FROM discovered_boards
                         WHERE status = 'VALID' AND source_id IS NULL AND ats IN ('GREENHOUSE', 'LEVER', 'ASHBY') ORDER BY id
                         """)
                 .query((rs, n) -> new ValidBoard(rs.getLong(1), SourceType.valueOf(rs.getString(2)), rs.getString(3),
-                        rs.getString(4)))
+                        rs.getString(4), (Integer) rs.getObject(5)))
                 .list();
     }
 
@@ -176,6 +181,15 @@ public class DiscoveryRepository {
      */
     @Transactional
     public Registration register(ValidBoard b) {
+        return register(b, false);
+    }
+
+    /**
+     * @param queued register as QUEUED (with the board's US job count as the estimate), so BaselineAdmission paces its
+     *               first sync like an enterprise board's; else ACTIVE and due now (the {@code ./cya discover} way)
+     */
+    @Transactional
+    public Registration register(ValidBoard b, boolean queued) {
         String key = BoardConfigs.sourceKey(b.ats(), b.token());
         Optional<Long> existing = jdbc.sql("SELECT id FROM company_sources WHERE source_key = ?").param(key)
                 .query(Long.class).optional();
@@ -189,11 +203,12 @@ public class DiscoveryRepository {
                     .query(Long.class).single();
             return jdbc.sql("""
                             INSERT INTO company_sources (company_id, source_key, source_type, config, poll_tier,
-                                                         next_poll_at, origin)
-                            VALUES (?, ?, ?, CAST(? AS jsonb), 'COLD', now(), 'DISCOVERY')
+                                                         next_poll_at, origin, status, us_jobs_estimate)
+                            VALUES (?, ?, ?, CAST(? AS jsonb), 'COLD', now(), 'DISCOVERY', ?, ?)
                             RETURNING id
                             """)
-                    .params(companyId, key, b.ats().name(), BoardConfigs.configJson(b.ats(), b.token()))
+                    .params(companyId, key, b.ats().name(), BoardConfigs.configJson(b.ats(), b.token()),
+                            queued ? "QUEUED" : "ACTIVE", b.usJobs())
                     .query(Long.class).single();
         });
         jdbc.sql("UPDATE discovered_boards SET source_id = ? WHERE id = ?").params(sourceId, b.id()).update();

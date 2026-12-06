@@ -30,7 +30,8 @@ public final class JobIndex {
         return Map.of(
                 "searchableAttributes", List.of("title", "company", "techTags", "category", "subcategory", "city",
                         "state", "description"),
-                "filterableAttributes", List.of("category", "subcategory", "level", "workMode", "state", "company",
+                // id: alert matching runs each saved search restricted to the newly found jobs (id IN [...])
+                "filterableAttributes", List.of("id", "category", "subcategory", "level", "workMode", "state", "company",
                         "firstSeenAt", "freshAt", "salaryMin", "salaryMaxAnnual", "closed", "closedAt", "userStatus",
                         "employmentType", "sponsorship", "locationConfidence", "techTags", "isBaseline"),
                 "sortableAttributes", List.of("freshAt", "firstSeenAt", "postedAt", "salaryMax", "salaryMaxAnnual"),

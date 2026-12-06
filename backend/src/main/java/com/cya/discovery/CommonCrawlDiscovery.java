@@ -72,6 +72,16 @@ public class CommonCrawlDiscovery {
      * @param tokenTarget stop once this many tokens await validation (a --limit run needs no full crawl); null = read all
      */
     public CrawlStats crawl(int crawls, Integer tokenTarget) throws IOException, InterruptedException {
+        return crawl(crawls, tokenTarget, false);
+    }
+
+    /**
+     * @param stopOnIndexFailures stop after {@value EnterpriseDiscovery#MAX_CONSECUTIVE_INDEX_FAILURES} failures in a
+     *                            row (the index answering 504): the rest stay for the next run instead of each being
+     *                            retried against a failing service. The in-process crawl of {@code run} uses it.
+     */
+    public CrawlStats crawl(int crawls, Integer tokenTarget, boolean stopOnIndexFailures)
+            throws IOException, InterruptedException {
         Map<String, SourceType> typeByDomain = new HashMap<>();
         props.domains().forEach(d -> typeByDomain.put(d.domain(), d.type()));
 
@@ -94,8 +104,13 @@ public class CommonCrawlDiscovery {
 
         List<PageRef> pending = repo.pendingPages(props.maxPageAttempts()).stream()
                 .filter(p -> crawlById.containsKey(p.crawl())).toList();
-        int read = 0, failed = 0, newTokens = 0;
+        int read = 0, failed = 0, newTokens = 0, failuresInARow = 0;
         for (PageRef p : pending) {
+            if (stopOnIndexFailures && failuresInARow >= EnterpriseDiscovery.MAX_CONSECUTIVE_INDEX_FAILURES) {
+                log.warn("crawl stopping: {} index failures in a row, {} pages left for the next run", failuresInARow,
+                        pending.size() - read - failed);
+                break;
+            }
             if (tokenTarget != null && repo.countValidatable(props.maxTokenAttempts()) >= tokenTarget) {
                 log.info("crawl stopping early: {} tokens queued (target {})", repo.countValidatable(
                         props.maxTokenAttempts()), tokenTarget);
@@ -109,6 +124,7 @@ public class CommonCrawlDiscovery {
                 int added = repo.addTokens(type, tokens, p.crawl());
                 repo.pageDone(p, tokens.size());
                 read++;
+                failuresInARow = 0;
                 newTokens += added;
                 log.info("crawl page {}/{} crawl={} domain={} page={} urls={} tokens={} new={}",
                         read + failed, pending.size(), p.crawl(), p.domain(), p.page(), urls.size(), tokens.size(),
@@ -117,6 +133,7 @@ public class CommonCrawlDiscovery {
                 // One bad page must not stop the run: record it, it is retried on the next run.
                 repo.pageFailed(p, e.getMessage());
                 failed++;
+                failuresInARow++;
                 log.warn("crawl page failed crawl={} domain={} page={} error=\"{}\" (retried next run)",
                         p.crawl(), p.domain(), p.page(), e.getMessage());
             }
@@ -126,7 +143,18 @@ public class CommonCrawlDiscovery {
 
     /** Validates up to {@code limit} pending boards (null = all), with bounded concurrency per ATS. */
     public ValidateStats validate(Integer limit) throws InterruptedException {
-        var boards = repo.boardsToValidate(limit == null ? Integer.MAX_VALUE : limit, props.maxTokenAttempts());
+        return validate(limit, null, b -> true);
+    }
+
+    /**
+     * @param pacer   shared by all validations of this call (a share of each host), or null
+     * @param include boards to validate now; the others stay PENDING for a later run
+     */
+    public ValidateStats validate(Integer limit, com.cya.polling.HostPacer pacer,
+                                  java.util.function.Predicate<DiscoveryRepository.Board> include)
+            throws InterruptedException {
+        var boards = repo.boardsToValidate(limit == null ? Integer.MAX_VALUE : limit, props.maxTokenAttempts())
+                .stream().filter(include).toList();
         log.info("validate boards={}", boards.size());
         Map<SourceType, Semaphore> slots = new EnumMap<>(SourceType.class);
         Map<BoardValidator.Status, AtomicInteger> counts = new EnumMap<>(BoardValidator.Status.class);
@@ -140,7 +168,7 @@ public class CommonCrawlDiscovery {
                 slot.acquire(); // bounds in-flight requests per ATS host; the rate limiter sets the pace
                 executor.submit(() -> {
                     try {
-                        var r = validator.validate(b.ats(), b.token());
+                        var r = validator.validate(b.ats(), b.token(), pacer);
                         repo.validated(b.id(), r);
                         counts.get(r.status()).incrementAndGet();
                         int n = done.incrementAndGet();
@@ -165,9 +193,14 @@ public class CommonCrawlDiscovery {
     }
 
     public RegisterStats register() {
+        return register(false);
+    }
+
+    /** @param queued register as QUEUED: BaselineAdmission paces the first syncs (inside {@code run}) */
+    public RegisterStats register(boolean queued) {
         int created = 0, linked = 0;
         for (var b : repo.validUnregistered()) {
-            if (repo.register(b).registered()) created++;
+            if (repo.register(b, queued).registered()) created++;
             else linked++;
         }
         log.info("register created={} linkedExisting={}", created, linked);
