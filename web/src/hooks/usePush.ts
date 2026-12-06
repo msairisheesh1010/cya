@@ -27,6 +27,12 @@ function b64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
+/** The exact error, with its DOMException name (NotAllowedError, AbortError, ...). */
+function describe(e: unknown): string {
+  if (e instanceof Error) return e.name && e.name !== 'Error' ? `${e.name}: ${e.message}` : e.message
+  return String(e)
+}
+
 async function registration() {
   return navigator.serviceWorker.register('/sw.js', { scope: '/' })
 }
@@ -47,17 +53,27 @@ export function usePush() {
       const reg = await navigator.serviceWorker.getRegistration('/')
       const sub = await reg?.pushManager.getSubscription()
       if (!alive) return
-      setSubscribed(!!sub)
       // keep the server's copy in step (e.g. after the server lost it or the key changed)
       if (sub && config.data?.enabled) {
         const key = sub.options.applicationServerKey
-        const sameKey = !!key && b64url(new Uint8Array(key)) === config.data.publicKey
-        if (sameKey) await pushSubscribe(sub.toJSON()).catch(() => {})
-        else {
+        // a browser that doesn't report the key gets the benefit of the doubt; only a different key is stale
+        if (key && b64url(new Uint8Array(key)) !== config.data.publicKey) {
           await sub.unsubscribe()
           if (alive) setSubscribed(false)
+          return
+        }
+        try {
+          await pushSubscribe(sub.toJSON())
+        } catch (e) {
+          // never show "on" while the server doesn't have this browser
+          if (alive) {
+            setSubscribed(false)
+            setError(`The server refused this browser’s subscription: ${describe(e)}`)
+          }
+          return
         }
       }
+      if (alive) setSubscribed(!!sub)
     })()
     return () => {
       alive = false
@@ -95,7 +111,7 @@ export function usePush() {
       setSubscribed(true)
     } catch (e) {
       // Brave: push needs "Use Google services for push messaging" (brave://settings/privacy)
-      const msg = e instanceof Error ? e.message : String(e)
+      const msg = describe(e)
       setError(/push service|AbortError|registration failed/i.test(msg) ? `${msg}. In Brave, turn on “Use Google services for push messaging” in brave://settings/privacy.` : msg)
     } finally {
       setBusy(false)
@@ -115,7 +131,7 @@ export function usePush() {
       }
       setSubscribed(false)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(describe(e))
     } finally {
       setBusy(false)
     }
@@ -129,7 +145,7 @@ export function usePush() {
       void qc.invalidateQueries({ queryKey: ['push-config'] })
       return r
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(describe(e))
       return null
     } finally {
       setBusy(false)
