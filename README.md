@@ -4,6 +4,36 @@ Detects newly posted IT jobs directly from company career sites and their hiring
 (Greenhouse, Lever, Ashby, Workday, …) and shows them in a live, searchable web app.
 Full spec: [CLAUDE.md](CLAUDE.md) · Build phases: [BUILD_PLAN.md](BUILD_PLAN.md)
 
+## Coverage
+
+As of December 5, 2026 (end of Phase 5b):
+
+| | |
+|---|---|
+| Companies | 8,791 |
+| Sources polled | 8,579 of 8,757 (10 platforms) |
+| Open US jobs | 322,847 |
+| Open US IT jobs | 44,126, at 4,218 companies |
+
+| Platform | Sources polled | Open US IT jobs |
+|---|---:|---:|
+| Greenhouse | 4,285 | 21,537 |
+| Ashby | 1,974 | 9,703 |
+| Workday | 174 | 5,448 |
+| SmartRecruiters | 397 | 2,979 |
+| Oracle | 45 | 1,486 |
+| Lever | 201 | 1,198 |
+| Jobvite | 218 | 696 |
+| iCIMS | 127 | 607 |
+| BambooHR | 1,081 | 389 |
+| Workable | 77 | 83 |
+
+- **Load:** every host and platform stays under 80% of its rate limit. The busiest is Greenhouse at about 62%;
+  Workday as a whole is at 35% measured and 50% projected.
+- **Not covered:** SuccessFactors. The 34 classic career sites found aren't supported, and no RMK sites were found.
+- **Still being crawled:** 249 Common Crawl index pages are unread because the index often returns 504s. The crawl
+  runs daily until they're all read.
+
 ## Prerequisites
 - JDK 21 (`java -version`)
 - Node.js 20+ (`node -v`)
@@ -172,8 +202,13 @@ group (a platform with an aggregate limit, e.g. all Workday tenants, else one ho
   first sync per run, so to reach a cap above 60/h shorten it (e.g. `CYA_DISCOVERY_ADMISSION_INTERVAL=20s` for 180/h).
 
 **Discovery inside `./cya run`.** `run` holds the network lock, so `discover-enterprise` can't start beside it.
-Instead `run` crawls, validates and registers by itself: every Sunday at 03:00 (`cya.discovery.background.cron`)
-and on demand:
+Instead `run` crawls, validates and registers by itself, on a schedule and on demand. The schedule
+(`cya.discovery.background.cron`) runs daily at 03:00 while enterprise index pages are left to read (unread, or
+failed with attempts left; the index often returns 504 and a run stops after a few pages). Once none are left, it
+runs only on `cya.discovery.background.weekly-day` (Sunday) to pick up new crawls, and goes back to daily if those
+add pages. Each switch is logged ("background discovery schedule: switching to weekly ..."), and so is the mode at
+startup. Phase 1b pages (Greenhouse, Lever, Ashby) don't count toward the schedule: only `./cya discover` reads them.
+On demand:
 ```bash
 curl -s -XPOST localhost:8081/api/admin/discovery/crawl   # 202 started; 409 if one runs or the process doesn't poll
 curl -s localhost:8081/api/admin/discovery                # state, crawl/validate/register counts, groups
@@ -401,8 +436,9 @@ Polling knobs (tiers, jitter, backoff, per-host rate limits, concurrency) are un
 | `cya.discovery.validation-concurrency` | 6 | Concurrent validations per ATS (the host rate limit still applies) |
 | `cya.discovery.admission.max-utilization` | 0.8 | Share of a host/platform limit that regular polls plus full syncs may use |
 | `cya.discovery.admission.max-per-hour` | 60 | First syncs started per rate-limit group per hour |
-| `cya.discovery.background.enabled` | `true` | Weekly in-process discovery in `./cya run` |
-| `cya.discovery.background.cron` | `0 0 3 * * SUN` | When it runs (local time) |
+| `cya.discovery.background.enabled` | `true` | In-process discovery in `./cya run` |
+| `cya.discovery.background.cron` | `0 0 3 * * *` | When the schedule checks (local time): runs daily while index pages are left |
+| `cya.discovery.background.weekly-day` | `SUNDAY` | The only day it runs once no index pages are left |
 | `cya.discovery.background.share` | `0.1` | Share of each rate-limit group reserved while validating its boards |
 | `cya.discovery.admission.max-per-hour-by-group` | `[.bamboohr.com]: 180` | Per-group override of the cap above (key = the group in the admission log). Only a cap: the 80% checks and the hourly request budget still apply |
 | `cya.discovery.admission.interval` | 1m | How often queued sources are considered |

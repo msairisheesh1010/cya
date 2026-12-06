@@ -105,7 +105,8 @@ class BackgroundDiscoveryIntegrationTest {
         // regular polls already use 75% of the myworkdaysite host: no room for 10% more
         assertThat(gate.tryReserve(SITE, 0.75)).isTrue();
 
-        var bg = new BackgroundDiscovery(discovery, repo, gate, admission, limiter, props, true, true, 0.1);
+        var bg = new BackgroundDiscovery(discovery, repo, gate, admission, limiter, props, true, true, 0.1,
+                java.time.DayOfWeek.SUNDAY);
         var done = bg.runOnce(new BackgroundDiscovery.Status(BackgroundDiscovery.State.RUNNING, "test", Instant.now(),
                 null, null, null, null, List.of(), List.of(), null));
 
@@ -126,8 +127,51 @@ class BackgroundDiscoveryIntegrationTest {
     }
 
     @Test
+    void dailyWhilePagesAreLeftThenWeekly() {
+        var repo = new DiscoveryRepository(jdbc, template);
+        var workday = new DiscoveryProperties.IndexQuery("myworkdayjobs.com", "domain", null, SourceType.WORKDAY,
+                null, List.of("wd1.myworkdayjobs.com"));
+        var withQueries = new DiscoveryProperties(null, 1, null, 3, 3, 2, List.of(), List.of(workday), null);
+        var bg = new BackgroundDiscovery(null, repo, gate, null, limiter, withQueries, true, true, 0.1,
+                java.time.DayOfWeek.SUNDAY);
+        var monday = java.time.DayOfWeek.MONDAY;
+
+        template.update("DELETE FROM discovery_pages");
+        repo.addPages("CC-2026-40", "*.myworkdayjobs.com", 2);
+        repo.addPages("CC-2026-40", "job-boards.greenhouse.io", 1); // Phase 1b's query: never read by this run
+        assertThat(bg.runToday(monday)).isTrue();
+        assertThat(bg.scheduleMode()).isEqualTo("daily");
+
+        // one page read, the other failed with attempts left: still daily
+        template.update("UPDATE discovery_pages SET status='DONE', attempts=1 WHERE domain='*.myworkdayjobs.com' AND page=0");
+        template.update("UPDATE discovery_pages SET status='FAILED', attempts=2 WHERE domain='*.myworkdayjobs.com' AND page=1");
+        assertThat(bg.runToday(monday)).isTrue();
+
+        // out of attempts (3): nothing left of this schedule's queries, the Greenhouse page doesn't count -> weekly
+        template.update("UPDATE discovery_pages SET attempts=3 WHERE domain='*.myworkdayjobs.com' AND page=1");
+        assertThat(bg.runToday(monday)).isFalse();
+        assertThat(bg.runToday(java.time.DayOfWeek.SUNDAY)).isTrue();
+        assertThat(bg.scheduleMode()).isEqualTo("weekly");
+
+        // a fallback query's pages count; a newer crawl's pages put it back on daily
+        repo.addPages("CC-2026-40", "*.wd1.myworkdayjobs.com", 1);
+        assertThat(bg.runToday(monday)).isTrue();
+        template.update("UPDATE discovery_pages SET status='DONE' WHERE domain='*.wd1.myworkdayjobs.com'");
+        assertThat(bg.runToday(monday)).isFalse();
+        repo.addPages("CC-2026-44", "*.myworkdayjobs.com", 1);
+        assertThat(bg.runToday(monday)).isTrue();
+        assertThat(bg.scheduleMode()).isEqualTo("daily");
+
+        // only the latest `crawls` (1 here) count: once 2026-44 is read, 2026-40's leftovers are outside the window
+        template.update("UPDATE discovery_pages SET status='PENDING', attempts=0 WHERE crawl='CC-2026-40' AND page=1");
+        template.update("UPDATE discovery_pages SET status='DONE' WHERE crawl='CC-2026-44'");
+        assertThat(bg.runToday(monday)).isFalse();
+    }
+
+    @Test
     void onlyAPollingProcessMayStartIt() {
-        var bg = new BackgroundDiscovery(null, null, gate, null, limiter, props, false, true, 0.1);
+        var bg = new BackgroundDiscovery(null, null, gate, null, limiter, props, false, true, 0.1,
+                java.time.DayOfWeek.SUNDAY);
         assertThatThrownBy(() -> bg.start("admin")).isInstanceOf(BackgroundDiscovery.Refused.class)
                 .hasMessageContaining("./cya run");
         assertThat(bg.status().state()).isEqualTo(BackgroundDiscovery.State.IDLE);

@@ -12,7 +12,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,8 +35,11 @@ import java.util.concurrent.atomic.AtomicReference;
  * room for the share is skipped; its boards stay PENDING for the next run. The crawl itself only queries
  * index.commoncrawl.org, which polling never uses.
  *
- * <p>Started by the weekly schedule ({@code cya.discovery.background.cron}) or the admin trigger
+ * <p>Started by the schedule ({@code cya.discovery.background.cron}, daily 03:00) or the admin trigger
  * ({@code POST /api/admin/discovery/crawl}); one run at a time; only while polling (the process holds the lock).
+ * The schedule runs daily while index pages are left to read (unread, or failed with attempts left: the index often
+ * answers 504 and a run stops after a few pages), and only weekly ({@code weekly-day}) once none are: the weekly
+ * run then picks up new crawls, and if those add pages it goes back to daily. Each switch is logged.
  */
 @Component
 public class BackgroundDiscovery {
@@ -73,6 +78,12 @@ public class BackgroundDiscovery {
     private final double share;
     private final int crawls;
     private final int maxTokenAttempts;
+    private final int maxPageAttempts;
+    private final DayOfWeek weeklyDay;
+    /** The schedule's index query keys (with their narrower fallbacks): pages of other queries don't count. */
+    private final List<String> queryKeys;
+    /** Daily (true) or weekly (false), as last decided; null until the first decision. */
+    private volatile Boolean daily;
     private final AtomicReference<Status> status = new AtomicReference<>(Status.idle());
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "background-discovery");
@@ -85,7 +96,8 @@ public class BackgroundDiscovery {
                                com.cya.config.DiscoveryProperties props,
                                @Value("${cya.polling.enabled:false}") boolean polling,
                                @Value("${cya.discovery.background.enabled:true}") boolean enabled,
-                               @Value("${cya.discovery.background.share:0.1}") double share) {
+                               @Value("${cya.discovery.background.share:0.1}") double share,
+                               @Value("${cya.discovery.background.weekly-day:SUNDAY}") DayOfWeek weeklyDay) {
         this.discovery = discovery;
         this.repo = repo;
         this.gate = gate;
@@ -96,21 +108,66 @@ public class BackgroundDiscovery {
         this.share = share;
         this.crawls = props.crawls();
         this.maxTokenAttempts = props.maxTokenAttempts();
+        this.maxPageAttempts = props.maxPageAttempts();
+        this.weeklyDay = weeklyDay;
+        var keys = new java.util.LinkedHashSet<String>();
+        for (var q : props.enterprise()) {
+            keys.add(q.key());
+            for (String f : q.fallback()) keys.add(q.narrowed(f).key());
+        }
+        this.queryKeys = List.copyOf(keys);
     }
 
     public Status status() {
         return status.get();
     }
 
-    /** Weekly: picks up index pages not read yet and pages of new crawls. */
-    @Scheduled(cron = "${cya.discovery.background.cron:0 0 3 * * SUN}")
+    /** Daily at 03:00; runs only while pages are left, else only on the weekly day. */
+    @Scheduled(cron = "${cya.discovery.background.cron:0 0 3 * * *}")
     void scheduled() {
         if (!polling || !enabled) return;
+        if (!runToday(LocalDate.now().getDayOfWeek())) {
+            log.info("background discovery: weekly mode, no run today (next on {})", weeklyDay);
+            return;
+        }
         try {
             start("schedule");
         } catch (Refused e) {
             log.info("background discovery not started by schedule: {}", e.getMessage());
         }
+    }
+
+    /** Logs the schedule mode once the process is up, so a restart shows it. */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    void logMode() {
+        if (polling && enabled) runToday(LocalDate.now().getDayOfWeek());
+    }
+
+    /**
+     * Whether the schedule runs today: every day while index pages are left, else only on the weekly day. Logs
+     * when the mode changes (and the first decision).
+     */
+    boolean runToday(DayOfWeek today) {
+        int left = repo.crawlPagesLeft(maxPageAttempts, queryKeys, crawls);
+        boolean nowDaily = left > 0;
+        Boolean before = daily;
+        if (before == null || before != nowDaily) {
+            if (nowDaily) {
+                log.info("background discovery schedule: {} daily, {} index pages left to read",
+                        before == null ? "starting" : "switching to", left);
+            } else {
+                log.info("background discovery schedule: {} weekly ({}), no index pages left to read",
+                        before == null ? "starting" : "switching to", weeklyDay);
+            }
+        }
+        daily = nowDaily;
+        return nowDaily || today == weeklyDay;
+    }
+
+    /** "daily" or "weekly" as last decided, null before the first decision. */
+    public String scheduleMode() {
+        Boolean d = daily;
+        return d == null ? null : d ? "daily" : "weekly";
     }
 
     /**

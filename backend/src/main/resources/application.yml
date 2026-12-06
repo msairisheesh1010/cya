@@ -160,7 +160,10 @@ cya:
       # Enterprise discovery inside `./cya run` (crawl, validate, register as QUEUED; admission then syncs them).
       # Also started by POST /api/admin/discovery/crawl. Only in a polling process (it holds the network lock).
       enabled: true
-      cron: "0 0 3 * * SUN"   # weekly, Sunday 03:00 local
+      # Daily 03:00 local while index pages are left to read (unread, or failed with attempts left); once none are,
+      # only on weekly-day, which picks up new crawls. Each switch is logged.
+      cron: "0 0 3 * * *"
+      weekly-day: SUNDAY
       share: 0.1              # of each rate-limit group, reserved while validating its boards (counts as steady load)
 
 logging:

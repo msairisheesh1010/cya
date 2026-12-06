@@ -69,6 +69,22 @@ public class DiscoveryRepository {
                 .query((rs, n) -> new PageRef(rs.getString(1), rs.getString(2), rs.getInt(3))).list();
     }
 
+    /**
+     * Index pages a crawl run would still read: unread, or failed with attempts left, for these query keys within the
+     * latest {@code latestCrawls} crawls on record (the window a run reads).
+     */
+    public int crawlPagesLeft(int maxAttempts, java.util.Collection<String> domains, int latestCrawls) {
+        if (domains.isEmpty()) return 0;
+        return jdbc.sql("""
+                        SELECT count(*) FROM discovery_pages
+                        WHERE (status = 'PENDING' OR (status = 'FAILED' AND attempts < :max))
+                          AND domain IN (:domains)
+                          AND crawl IN (SELECT DISTINCT crawl FROM discovery_pages ORDER BY crawl DESC LIMIT :n)
+                        """)
+                .param("max", maxAttempts).param("domains", domains).param("n", latestCrawls)
+                .query(Long.class).single().intValue();
+    }
+
     public void pageDone(PageRef p, int tokens) {
         jdbc.sql("""
                         UPDATE discovery_pages SET status = 'DONE', tokens = ?, attempts = attempts + 1, error = NULL,
